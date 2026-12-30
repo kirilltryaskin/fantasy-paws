@@ -57,8 +57,16 @@ self.offlineAssets = [
     "sha256-xS+aTYrKHIJAFOH259ai8awEmNneIGQ9sRfCHWoa/dM="
   ],
   [
+    "audio/bell.mp3",
+    "sha256-5DR/qwIRbfyRoUPD+2WOggfl9L1WhZwjpL93l3zXs5I="
+  ],
+  [
     "audio/boots.mp3",
     "sha256-3Fl4J3oP5eoNPiXwLpeEOaXrepe3o5MK3lT7AvtqOJc="
+  ],
+  [
+    "audio/clap.mp3",
+    "sha256-ZWOcokpI69SN3FuGm6X8EE5TC7Hk6R/XqaXGUEQmSOE="
   ],
   [
     "audio/drift.mp3",
@@ -67,6 +75,10 @@ self.offlineAssets = [
   [
     "audio/intro.mp3",
     "sha256-7BULs3/vi7FAYSF1vkeCHgB9PKUKXtjxqDuCEmKkULI="
+  ],
+  [
+    "audio/kiss.mp3",
+    "sha256-uxcWCLShN//70gZAcP0bzIxrU5QnwvqKAwsaCZ8VYIE="
   ],
   [
     "audio/meadow.mp3",
@@ -91,6 +103,10 @@ self.offlineAssets = [
   [
     "audio/rush.mp3",
     "sha256-+5NNnN9LqauBAP9Bobo0xIMTuCKzTnCgg4NaDl6+QoI="
+  ],
+  [
+    "audio/snap.mp3",
+    "sha256-You+DDUVwO9EDt6QAhfYwW18V1vMoIPfkQv3vbPcZco="
   ],
   [
     "audio/sneakers.mp3",
@@ -154,7 +170,7 @@ self.offlineAssets = [
   ],
   [
     "sound.js",
-    "sha256-GWcWm9c+8TLijpoOYQ6ZbPK0RIev/MxGQWRUfGZAI7Y="
+    "sha256-BV9HTvAo7FcJZEH9JQVjXElNIlvmAPoWhNXVgCyeL8g="
   ],
   [
     "story.js",

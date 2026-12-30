@@ -38,7 +38,7 @@ const sound = (() => {
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
       effects=context.createGain();
       effects.connect(context.destination);
-      for(const name of ['whistle','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
+      for(const name of ['whistle','clap','snap','bell','kiss','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
   }
@@ -91,6 +91,31 @@ const sound = (() => {
       return motionState.get(actor);
     }
     const hero=state(p), friend=state(dog);
+    // Match the four stitches and the pause in render.knitting.
+    const stitch=g.rest>=2.8 && !g.canChoose && !g.weave && !g.question
+      ? Math.floor((g.rest-2.8)/.63) : -1;
+    if(stitch!==hero.stitch && stitch>=0 && stitch%5<4)
+      sample('needles',.12,stitch%2?1.12:1,0,0,.14);
+    hero.stitch=stitch;
+    if(g.dad){
+      const d=g.dad, m=state(d);
+      // Cross the pose boundary once, even on a slow frame.
+      const previous=m.pose===d.action?m.age:-1;
+      const at=t=>previous<t && d.t>=t;
+      if(d.action==='run'){
+        if(Math.floor(previous*5)!==Math.floor(d.t*5) && d.opacity>.15)
+          sample('boots',.19*d.opacity,m.left ? .86 : .95);
+        m.left=Math.floor(d.t*5)%2;
+      }else if(d.action==='wink' && at(.46)){
+        sample('snap',.36,1.3,0,0,.105);
+        sample('bell',.23,1.34,.04);
+      }else if(d.action==='kiss' && at(.72))sample('kiss',.48);
+      else if(d.action==='thumb' && at(.12))sample('bell',.34);
+      else if(d.action==='wave' && at(.12))sample('drift',.15,1.45);
+      else if(d.action==='pet' && (at(.16)||at(.64)||at(1.12)))rustle(1350,.17,.14);
+      else if(d.action==='assist' && at(.03))sample('boots',.15,.74);
+      m.pose=d.action;m.age=d.t;
+    }
     if(p.ground && p.vx && now>=stepAt && p.stride-hero.travel>=41){
       hero.travel=p.stride;
       stepAt=now+.14;
@@ -169,7 +194,10 @@ const sound = (() => {
       case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
-      case 'dad':slide(480,740,.15,.058);slide(740,620,.13,.042,.12);break;
+      case 'dad':
+        if(clips.clap)sample('clap',.46);
+        else slide(480,740,.15,.058);
+        break;
       case 'boost':rustle(1100,.18,.14);slide(180,980,.3,.085,0,'triangle');break;
       case 'bounce':slide(155,740,.21,.095,0,'triangle');slide(540,980,.12,.045,.12);break;
       case 'stun':slide(690,270,.14,.08);slide(435,300,.12,.05,.1);break;
