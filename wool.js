@@ -304,7 +304,7 @@ const wool=(()=>{
   const torso=path('M0 0H280L286 154 324 199 361 242 352 302 Q333 333 301 343 L278 321 Q258 320 229 332 L188 338 185 329 151 326 129 321 114 282 112 239 58 185 0 172Z');
   function cat(c,e,t){
     const playing=e.action==='chase'||!!e.bound;
-    const u=e.bound?e.bound.age/e.bound.duration:0;
+    const u=e.bound?e.bound.age/e.bound.duration:e.run||0;
     const reach=Math.sin(Math.PI*u);
     const crouch=Math.sin(Math.PI*(e.wait||0)/.18);
     const tap=Math.max(0,Math.sin(t*4))**3;
@@ -331,8 +331,7 @@ const wool=(()=>{
     if(playing){
       // Lower the yarn paw before takeoff. Each bound returns all four
       // paws to their footing before the next turn or hop.
-      const plant=e.bound ? 1 : Math.min(1,(3.6-e.timer)/.14,e.timer/.14);
-      part(stridePaw,141,268,-.72*tap*(1-plant)-1.39*plant+.79*reach);
+      part(stridePaw,141,268,-1.39+.79*reach);
       part(farHind,270,321,-.42*reach,1.08);
       part(hind,321,321,-.63*reach);
       part(torso,200,395,0);
@@ -350,7 +349,7 @@ const wool=(()=>{
   function actor(c,e,t){
     if(e.dead)return;
     c.save();c.lineJoin=c.lineCap='round';
-    ellipse(c,e.x,e.floor,34,4,'#54212655');
+    if(e.action!=='chase'||e.ground)ellipse(c,e.x,e.action==='chase'?e.y+12*Math.sin(Math.PI*e.run):e.floor,34,4,'#54212655');
     if(e.type==='pin')pin(c,e,t);
     if(e.type==='cat')cat(c,e,t);
     c.restore();

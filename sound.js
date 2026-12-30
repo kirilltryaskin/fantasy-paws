@@ -98,13 +98,14 @@ const sound = (() => {
       hero.left=!hero.left;
       rustle(1400,.07,.07);
     }
-    if(dog.leap && !friend.leap)sample('drift',.095,1.55);
-    if(!dog.leap && friend.leap && dog.ground)sample('paws',.16,.85,0,0,.12);
-    friend.leap=dog.leap;
-    if(dog.ground && Math.abs(dog.vx)>26 && dog.stride-friend.travel>=39 && now>=friend.next){
+    const proximity=dog.away?0:dog.chasing?Math.max(0,1-Math.abs(dog.x-p.x)/620):1;
+    if(proximity && dog.leap && !friend.leap)sample('drift',.095*proximity,1.55);
+    if(proximity && !dog.leap && friend.leap && dog.ground)sample('paws',.16*proximity,.85,0,0,.12);
+    friend.leap=proximity && dog.leap;
+    if(proximity && dog.ground && Math.abs(dog.vx)>26 && dog.stride-friend.travel>=39 && now>=friend.next){
       friend.travel=dog.stride;
       friend.next=now+.15;
-      sample('paws',.105,1.12,0,friend.left ? .2 : 0,.14);
+      sample('paws',.105*proximity,1.12,0,friend.left ? .2 : 0,.14);
       friend.left=!friend.left;
     }
     for(const e of g.enemies){
@@ -152,6 +153,9 @@ const sound = (() => {
       case 'patter':sample('paws',.23);break;
       case 'plop':slide(360,85,.18,.1);rustle(740,.2,.24);break;
       case 'barkBelow':sample('bark',.31,.76);break;
+      case 'chaseBark':sample('bark',.38,1.09);break;
+      case 'farBark':sample('bark',.17,.9);break;
+      case 'backBark':sample('bark',.43,1.03);break;
       case 'tunnel':sample('tunnel',.79,.96);sample('drift',.18,.74);break;
       case 'drizzle':slide(770,2300,.48,.036);slide(1050,2620,.39,.026,.13);break;
       case 'puppy':sample('puppy',.33);break;

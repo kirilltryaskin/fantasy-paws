@@ -188,7 +188,32 @@ const paint = (() => {
     ctx.restore();
   }
   const item = (name,...args) => sprite(items,pieces[name],...args);
-  function platform(s, springTime=0) {
+  // Bend a grass tile along the same curve as the actors' feet. Cache only
+  // the tiles that intersect a hill, at two samples per screen pixel.
+  const slopes=new WeakMap();
+  function hillside(s,i,center,width,g){
+    let tiles=slopes.get(s);
+    if(!tiles)slopes.set(s,tiles=[]);
+    const left=center-width/2,top=s.y+g.elevation(center)-80;
+    if(!tiles[i]){
+      const tile=tiles[i]=document.createElement('canvas');
+      tile.width=Math.ceil(width*1.5);tile.height=490;
+      const c=tile.getContext('2d'),[sx,sy,sw,sh]=pieces.earth;
+      const step=sw/tile.width;
+      c.fillStyle='#65381e';
+      for(let j=0;j<tile.width;j++){
+        const x=left+width*(j+.5)/tile.width;
+        const y=2*(s.y+g.elevation(x)-top);
+        const u=(i%2?tile.width-j-1:j)*step;
+        c.fillRect(j,y+44,1,tile.height);
+        // Keep the grass blade height, stretching only the buried soil.
+        c.drawImage(items,sx+u,sy,step,sh*.5,j,y-98,1,151);
+        c.drawImage(items,sx+u,sy+sh*.5,step,sh*.5,j,y+52,1,tile.height-y-50);
+      }
+    }
+    ctx.drawImage(tiles[i],left,top,width,tiles[i].height/2);
+  }
+  function platform(s, springTime=0,g) {
     const {x,y,w,type}=s;
     if(type==='rock')return amber.rock(ctx,s);
     if(type==='log') return item('log',x+w/2,y+51,w,68);
@@ -212,7 +237,9 @@ const paint = (() => {
       if(cloud) {
         item('island',center,y+72,size+12,82,i%2?-1:1);
       }
-      else {
+      else if(g?.grades.length){
+        hillside(s,i,center,size+16,g);
+      }else {
         ctx.fillStyle='#65381e';
         ctx.fillRect(center-size/2,y+22,size+1,125);
         item('earth',center,y+102,size+16,151,i%2?-1:1);
@@ -484,27 +511,7 @@ const paint = (() => {
   }
   function draw(g,t,dt,cover) {
     const {p,dog,level}=g;
-    // Keep the return jump visible to the right of the hearts.
-    const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
-    cam=cover?0:Math.max(0,Math.min(p.x-222-lookBack,g.finish-645));
-    if(g.stops){
-      // Ease into the touch coordinates and follow Agnes again past the crossing.
-      // Keep tracking monotone even when she turns around to pick up a star.
-      cam=Math.max(0,Math.min(p.x-222,g.finish-645));
-      for(const q of g.stops){
-        const dx=p.x-q.origin,at=level===5?151:107;
-        if(dx<at-400 || dx>1250)continue;
-        if(dx<at){
-          const u=(at-dx)/400;
-          const span=400+222-at;
-          cam=q.origin-u*u*(span+(2*span-400)*(1-u));
-        }else if(dx<=492)cam=q.origin;
-        else{
-          const u=(dx-492)/758;
-          cam=q.origin+u*u*(1028+1298*(1-u));
-        }
-      }
-    }
+    cam=cover?0:g.cameraX();
     const entrance=cover?opening.entrance():1;
     // Scroll each landscape over its full painted width, including the last frame.
     const progress=cam/Math.max(1,g.finish-645);
@@ -528,7 +535,9 @@ const paint = (() => {
       return;
     }
     ctx.save();
-    ctx.translate(-cam,0);
+    const grade=g.grades.length;
+    const elevation=x=>grade?g.elevation(x):0;
+    ctx.translate(-cam,-elevation(cam+281));
     if(level===1){
       for(let i=Math.floor(cam/94);i<cam/94+11;i++){
         const x=i*94+Math.sin(i+t)*10;
@@ -541,45 +550,62 @@ const paint = (() => {
     }
     if(level===2) item('tower',g.finish+72,302,215,189);
     else if(level===3)wool.land(ctx,g,t,cam);
-    else flag(g.finish,t);
+    else {ctx.save();ctx.translate(0,elevation(g.finish));flag(g.finish,t);ctx.restore()}
     for(const s of g.platforms){
       if(level===0 && s.type==='ground' && s.x+s.w<g.finish) {
         const edge=s.x+s.w;
+        ctx.save();ctx.translate(0,elevation(edge));
         const shade=ctx.createLinearGradient(0,s.y,0,390);
         shade.addColorStop(0,'#2c150500');shade.addColorStop(1,'#29150eee');
-        ctx.fillStyle=shade;ctx.fillRect(edge-4,s.y,108,115);
+        ctx.fillStyle=shade;ctx.fillRect(edge-4,s.y,108,115);ctx.restore();
       }
     }
     if(level!==3)for(const s of g.platforms){
       if(s.x+s.w<=cam-20||s.x>=cam+864||s.gate)continue;
-      platform(s,g.spring===s?g.springTime:0);
+      ctx.save();
+      if(s.type!=='ground'){
+        const mid=s.x+s.w/2;
+        ctx.translate(0,elevation(mid));
+        if(s.type==='log'){
+          ctx.translate(mid,s.y+46);
+          ctx.rotate(Math.atan2(elevation(s.x+s.w)-elevation(s.x),s.w));
+          ctx.translate(-mid,-s.y-46);
+        }
+      }
+      platform(s,g.spring===s?g.springTime:0,g);
+      ctx.restore();
     }
     if(g.stops)for(const q of g.stops){
       if(q.origin>cam+844 || q.origin+844<cam)continue;
-      ctx.save();ctx.translate(q.origin,0);
+      ctx.save();ctx.translate(q.origin,elevation(q.origin));
       if(level===6)honey.crossing(ctx,q);
       else wind.crossing(ctx,q,t,carry===q,blend);
       ctx.restore();
     }
     if(level===1){
+      ctx.save();ctx.translate(0,elevation(cam+281));
       for(let i=0;i<3;i++){
         ctx.fillStyle=['#7ddfedbb','#3582a6','#25527b'][i];
         ctx.beginPath();
         for(let x=0;x<=850;x+=5) ctx.lineTo(x+cam,363+i*11+Math.sin((x+cam)/17+t*3+i)*3);
         ctx.lineTo(cam+850,390);ctx.lineTo(cam,390);ctx.fill();
       }
+      ctx.restore();
     }
     for(const s of g.stars) if(!s.taken && Math.abs(s.x-cam-422)<460 && !(s.spring && s.x-cam>726))
-      item('star',s.x,s.y+25+Math.sin(t*3+s.x*.02)*4,60,51);
+      item('star',s.x,s.y+elevation(s.x)+25+Math.sin(t*3+s.x*.02)*4,60,51);
     for(const e of g.enemies) if(!e.dead && Math.abs(e.x-cam-422)<500){
+      ctx.save();ctx.translate(0,elevation(e.x));
       if(e.type==='wind'||e.type==='bee')breeze.draw(ctx,g,e,t);
       else if(e.type==='cat'||e.type==='pin')wool.actor(ctx,e,t,g);
       else enemy(e,t,p.x);
+      ctx.restore();
     }
     if(g.cuddling){ctx.restore();return}
     if(g.dad){
       const {x,y,dir,action,t:age}=g.dad;
       ctx.save();
+      ctx.translate(0,elevation(x));
       ctx.globalAlpha*=g.dad.opacity??1;
       shadow(x,y,33);
       dadArt.draw(ctx,x,y,dir,action,age);
@@ -589,19 +615,22 @@ const paint = (() => {
     if(carry){
       ctx.globalAlpha*=1-blend;
     }
-    if(!carry&&dog.ground)shadow(dog.x,dog.y,36);
-    if(!carry&&p.ground)shadow(p.x,p.y,25);
+    if(!dog.away&&!carry&&dog.ground)shadow(dog.x,dog.y+elevation(dog.x),36);
+    if(!carry&&p.ground)shadow(p.x,p.y+elevation(p.x),25);
     ctx.save();
-    ctx.translate(0,2);
+    ctx.translate(0,2+elevation(dog.x));
     if(carry){
       drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
       if(carry.t>1 && carry.options[carry.pick]===carry.answer)ctx.translate(492-151,0);
+    }else if(dog.away){
+      // Klyukva is still barking outside the frame.
     }else if(dog.refuse>0){
       const shake=Math.sin(dog.refuse*22);
       sprite(rest,gestures[5],dog.x+shake*3,dog.y,61,65+shake*3,dog.dir);
     }else if(g.activeLoop && dog.ground && Math.abs(p.x-g.activeLoop.x)<210 && Math.abs(g.activeLoop.x-dog.x)>10){
       drawDog({...dog,idle:0,vx:0,dir:Math.sign(g.activeLoop.x-dog.x)});
     }else drawDog(dog);
+    ctx.translate(0,elevation(p.x)-elevation(dog.x));
     if(g.recoil){
       ctx.save();ctx.translate(p.x,p.y-58);
       ctx.rotate(g.push*.38*Math.sin(Math.PI*g.recoil/.32));
@@ -619,7 +648,7 @@ const paint = (() => {
       a.life-=dt;a.x+=dt*a.vx;a.y+=dt*a.vy;a.vy+=dt*240;
       ctx.fillStyle=a.life>.26?'#fffbd0':'#ffbd26';
       const size=Math.max(0,a.life*10);
-      ctx.fillRect(a.x,a.y,size,size);
+      ctx.fillRect(a.x,a.y+elevation(a.x),size,size);
     }
     sparks=sparks.filter(a=>a.life>0);
     ctx.restore();

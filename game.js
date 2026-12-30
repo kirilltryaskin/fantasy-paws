@@ -189,9 +189,18 @@
         game.pattern.push(color);
         game.loops.push(s);
       };
-      const needle=(x,w,base,overpass=false)=>{
+      let previousPhase=game.random()*Math.PI*2, needleIndex=0;
+      const needle=(x,w,base=285,overpass=false)=>{
         floor(x,w,base,'needle');
-        Object.assign(platforms.at(-1),{base,overpass});
+        const s=platforms.at(-1);
+        Object.assign(s,{base,overpass});
+        if(overpass)return;
+        // Neighbours start out of phase and drift on different clocks.
+        previousPhase+=Math.PI*(.72+.56*game.random());
+        s.phase=previousPhase;
+        s.period=(needleIndex++%2?3.7:4.7)+.62*game.random();
+        s.amplitude=57+game.random()*8;
+        s.y=s.base+s.amplitude*Math.sin(s.phase);
       };
       const pin=x=>{
         foe('pin',x,0);
@@ -208,8 +217,8 @@
       foe('cat',cat,0);
       enemies.at(-1).action='idle';
       needle(cat-132,264,224,true);
-      needle(3500,200,269);
-      needle(3830,200,265);
+      needle(3500,200);
+      needle(3830,200);
       floor(4150,150,294,'wool');
       loop(4300);
       loop(4524);
@@ -219,7 +228,7 @@
       stars.push({x:908,y:148},{x:1535,y:43,cushion:true},
         {x:3760,y:102},{x:5100,y:53});
       // The yarn mill: a short staircase above the kitten, then a river
-      // crossed on three bobbing needles. The middle one changes height.
+      // crossed on three needles with independent rhythms.
       const bank=(x,w,color)=>{
         floor(x,w,294,'wool');
         platforms.at(-1).yarn=color;
@@ -235,9 +244,9 @@
       bank(6880,810,1);
       const spring=7270+jitter();
       pin(spring);
-      needle(7820,190,262);
-      needle(8130,200,game.random()<.5?240:271);
-      needle(8450,210,268);
+      needle(7820,190);
+      needle(8130,200,game.random()<.5?280:285);
+      needle(8450,210);
       bank(8780,1080,1);
       const guard=9200+jitter();
       kitten(guard);
@@ -254,15 +263,15 @@
       needle(11010,250,218,true);
       needle(11340,275,178,true);
       kitten(11450);
-      needle(11950,222,266);
+      needle(11950,222);
       bank(12290,920,0);
       const visitor=12680+jitter();
       if(game.random()<.5)kitten(visitor);
       else pin(visitor);
       needle(visitor-138,270,218,true);
-      needle(13330,230,257);
+      needle(13330,230);
       bank(13690,302,1);
-      needle(14110,250,265);
+      needle(14110,250);
       bank(14490,1010,0);
       pin(14790);
       pin(15215);
@@ -444,6 +453,27 @@
 
   }
 
+  // Heights are relative to the path. Store the elevation separately so a
+  // jump, a stomp and a landing use the same local units on either grade.
+  function terrain(g){
+    if(g.level===2||g.level===3)return [];
+    const spans=g.level===4
+      ? [[70,840],[1750,3430],[4360,5600],[6920,8060],[8980,10010],[10840,11650],[13890,14580],[15630,16650]]
+      : g.stops
+      ? g.stops.flatMap(({origin},i)=>[[i*5400+70,origin-120],[origin+980,(i+1)*5400-230]])
+      : Array.from({length:Math.floor(g.finish/2650)},(_,i)=>[i*2650+70,i*2650+2340]);
+    let dir=g.random()<.5?-1:1,base=0;
+    return spans.map(([a,b],i)=>{
+      const x=a+Math.round(g.random()*(i?130:45));
+      const end=b-Math.round(g.random()*(b-a)*.16);
+      const change=dir*(end-x)*(.105+g.random()*.045);
+      const ramp={x,end,base,change};
+      base+=change;
+      dir=-dir;
+      return ramp;
+    });
+  }
+
   class Game {
     constructor(level=0, random=Math.random) {
       this.random=random;
@@ -467,6 +497,7 @@
       this.dad=null;
       this.lastDad=false;
       layout(this);
+      this.grades=terrain(this);
       // Gaps and solid obstacles both need a separate jump from the dog.
       const banks = this.banks = this.platforms.filter(s => !s.overpass && s.type !== 'log' && s.type !== 'mushroom');
       this.barriers = this.platforms.filter(s => s.type === 'log' || s.type === 'mushroom');
@@ -491,9 +522,10 @@
 
     puzzleStep(dt){
       const q=this.question;
-      if(q.pick===null || this.level===6){
+      this.cooldown=decay(this.cooldown,dt);
+      if(q.pick===null || this.level===6 || this.dog.chasing){
         this.updateDog(dt);
-        if(this.dog.ground)this.dog.dir=1;
+        if(this.dog.ground&&!this.dog.chasing)this.dog.dir=1;
       }
       if(q.pick===null){
         q.wait+=dt;
@@ -577,7 +609,9 @@
         if (!b.base) continue;
         b.prevY=b.y;
         let y;
-        if(b.side){
+        if(b.amplitude){
+          y=b.base+b.amplitude*Math.sin(this.time*2*Math.PI/b.period+b.phase);
+        }else if(b.side){
           const wave=Math.sin(this.time*2*Math.PI/b.period+b.phase);
           const u=clamp(wave*1.65,-1,1);
           y=b.base+b.side*60*u*(1.5-.5*u*u);
@@ -719,6 +753,9 @@
 
       this.updateDog(dt);
       for (const e of this.enemies) {
+        if(e.dead && e.type==='cat' && !this.dog.chasing && Math.abs(e.home-this.cameraX()-422)>510){
+          Object.assign(e,{dead:false,x:e.home,y:e.floor,action:'idle',run:0});
+        }
         if (e.dead) continue;
         this.updateEnemy(e, dt, prevY);
         if (this.status !== 'play') return;
@@ -735,7 +772,8 @@
         this.attempt=null;
         if(!star.taken && Math.abs(star.x-p.x)<85) this.offerHelp(star);
       }
-      if (p.x >= this.finish && p.ground) {
+      if(this.dog.chasing)p.x=Math.min(p.x,this.finish);
+      if (p.x >= this.finish && p.ground && !this.dog.chasing) {
         this.status = 'won';
         this.events.push('won');
       }
@@ -762,7 +800,7 @@
       const rock=this.nearCliff(), {p,dog,safe}=this;
       if(this.dad && (!rock || this.dad.rock===rock))return;
       const options=['wave','wink','thumb','kiss'];
-      if(dog.ground && dog.y===safe.y && Math.abs(dog.x-p.x)<145 && dog.x>=safe.x+64 && dog.x<safe.x+safe.w)
+      if(!dog.chasing && dog.ground && dog.y===safe.y && Math.abs(dog.x-p.x)<145 && dog.x>=safe.x+64 && dog.x<safe.x+safe.w)
         options.push('pet');
       const choices=options.filter(key=>key!==this.lastGesture);
       const gesture=rock?'assist':choices[Math.floor(this.random()*choices.length)];
@@ -815,7 +853,7 @@
     }
 
     get canChoose(){
-      return !!this.activeLoop && this.p.ground && !this.weave && !this.recoil && !this.dog.dash;
+      return !!this.activeLoop && this.p.ground && !this.weave && !this.recoil && !this.dog.dash && !this.dog.chasing;
     }
 
     stitch(s,color){
@@ -877,8 +915,16 @@
       }
       dog.landing = null;
       dog.endY = dog.target?.y ?? this.bankY(dog.endX);
-      dog.dash = .72;
-      this.cooldown = 3;
+      if(dog.target?.type==='cat'){
+        const cat=dog.target;
+        dog.chasing={cat,t:0,dir:dog.attackDir,start:cat.x,floor:cat.floor};
+        cat.action='chase';cat.bound=null;cat.wait=0;
+        dog.target=null;dog.idle=dog.dash=0;
+        this.events.push('meow');
+      }else{
+        dog.dash=.72;
+      }
+      this.cooldown=15;
       this.events.push('paw');
     }
 
@@ -942,7 +988,109 @@
       dog.x=Math.max(42,next);
     }
 
+    elevation(x){
+      let y=0;
+      for(const s of this.grades){
+        if(x<=s.x)break;
+        if(x<s.end){
+          // Round the joins to the level stretches, keeping the middle straight.
+          const u=(x-s.x)/(s.end-s.x),r=.12;
+          const v=u<r?u*u/(2*r):u>1-r?1-r-(1-u)**2/(2*r):u-r/2;
+          return s.base+s.change*v/(1-r);
+        }
+        y=s.base+s.change;
+      }
+      return y;
+    }
+
+    cameraX(){
+      const {p,level,stops,finish}=this;
+      // Keep the return jump visible to the right of the hearts.
+      const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
+      let cam=Math.max(0,Math.min(p.x-222-lookBack,finish-645));
+      if(stops){
+        // Ease into the touch coordinates and follow Agnes again past the crossing.
+        // Keep tracking monotone even when she turns around to pick up a star.
+        cam=Math.max(0,Math.min(p.x-222,finish-645));
+        for(const q of stops){
+          const dx=p.x-q.origin,at=level===5?151:107;
+          if(dx<at-400 || dx>1250)continue;
+          if(dx<at){
+            const u=(at-dx)/400;
+            const span=400+222-at;
+            cam=q.origin-u*u*(span+(2*span-400)*(1-u));
+          }else if(dx<=492)cam=q.origin;
+          else{
+            const u=(dx-492)/758;
+            cam=q.origin+u*u*(1028+1298*(1-u));
+          }
+        }
+      }
+      return cam;
+    }
+
+    chaseStride(actor,x){
+      const dx=x-actor.x;
+      actor.x=x;
+      actor.dir=Math.sign(dx)||actor.dir;
+      actor.stride=(actor.stride||0)+Math.abs(dx);
+      actor.ground=true;
+      actor.y=this.bankY(x);
+      for(const b of this.barriers){
+        const left=b.x-38, right=b.x+b.w+38;
+        if(x<=left||x>=right)continue;
+        const u=(x-left)/(right-left);
+        actor.y=this.bankY(left)*(1-u)+this.bankY(right)*u-4*u*(1-u)*(b.type?83:69);
+        actor.ground=false;
+        break;
+      }
+    }
+
+    runAfterCat(dt){
+      const d=this.dog,c=d.chasing,{cat,dir}=c;
+      const prev=c.t;
+      c.t+=dt;
+      const edge=this.cameraX()+(dir>0?918:-74);
+      const oldX=d.x,oldY=d.y;
+      // The cat gets a head start. Both leave through the same moving screen edge.
+      const duration=dir>0?1.38:.93;
+      if(!cat.dead){
+        const u=Math.min(1,c.t/duration);
+        this.chaseStride(cat,c.start+(edge-c.start)*u);
+        cat.run=cat.stride/96%1;
+        cat.y-=12*Math.sin(Math.PI*cat.run);
+        if(u===1)cat.dead=true;
+      }
+      if(prev<.76 && c.t>=.76)this.events.push('chaseBark');
+      if(prev<2.36 && c.t>=2.36)this.events.push('farBark');
+      if(prev<3.65 && c.t>=3.65)this.events.push('backBark');
+      if(c.t<.36){
+        const u=c.t/.36;
+        d.x=d.startX+(c.start-d.startX)*u;
+        d.y=d.startY+(c.floor-d.startY)*u-4*68*u*(1-u);
+        d.ground=false;d.dir=dir;
+      }else if(c.t<duration+.36){
+        const u=(c.t-.36)/duration;
+        this.chaseStride(d,c.start+(edge-c.start)*u);
+      }else if(c.t<3.65){
+        d.away=true;d.ground=false;d.vx=d.vy=0;
+        return;
+      }else{
+        d.away=false;
+        const u=Math.min(1,(c.t-3.65)/1.35);
+        const home=this.dogSpot(this.p.x+dir*94);
+        this.chaseStride(d,home+(edge-home)*(1-u)**2);
+        if(u===1){
+          d.chasing=null;
+          d.scout=dir===this.p.dir ? .8 : 0;d.scoutDir=dir;
+        }
+      }
+      d.vx=clamp((d.x-oldX)/dt,-650,650);
+      d.vy=(d.y-oldY)/dt;
+    }
+
     updateDog(dt) {
+      if(this.dog.chasing)return this.runAfterCat(dt);
       const {p, dog} = this;
       const prevX = dog.x, prevY = dog.y;
       dog.refuse=decay(dog.refuse||0,dt);
@@ -958,11 +1106,6 @@
           if (t >= .5) {
             if(e.type==='wind'||e.type==='bee'){
               breeze.paw(this,e);
-            }else if(e.type==='cat'){
-              e.action='chase';
-              e.wait=.16;
-              e.timer=3.6;
-              this.events.push('meow');
             }else if (e.type === 'spike') {
               e.stun = 2.4;
               e.action='patrol';
@@ -1206,48 +1349,23 @@
 
     cat(e,dt){
       const p=this.p;
-      const following=e.action!=='chase';
-      const approach=following && this.idle>.35 && p.ground && p.y===e.floor &&
+      if(e.action==='chase')return;
+      const approach=this.idle>.35 && p.ground && p.y===e.floor &&
         onTop(e.home,this.safe) && Math.abs(p.x-e.home)<250 && !this.weave;
-      if(!following || e.bound || approach || Math.abs(e.home-e.x)>1){
-        if(!following)e.timer=decay(e.timer,dt);
-        // Pick a landing once per bound. Never swivel in flight or jump in place.
-        if(e.bound){
-          const b=e.bound;
-          b.age=Math.min(b.duration,b.age+dt);
-          const u=b.age/b.duration;
-          e.x=b.start+(b.end-b.start)*u;
-          e.y=e.floor-4*u*(1-u)*b.height;
-          if(u===1){
-            e.bound=null;
-            e.wait=.18;
-          }
-        }else if(e.wait>0)e.wait=decay(e.wait,dt);
-        else if(following){
-          const dx=clamp((approach?p.x-Math.sign(p.x-e.x)*49:e.home)-e.x,-94,94);
-          if(Math.abs(dx)>3 && (!approach || Math.abs(p.x-e.x)>53)){
-            e.dir=Math.sign(dx);
-            e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
-          }
-        }else if(e.timer){
-          const delta=this.dog.x-e.x;
-          const returning=e.timer<1.1;
-          const target=returning?e.home:clamp(this.dog.x-Math.sign(delta)*46,e.home-122,e.home+122);
-          if(returning || Math.abs(delta)>66){
-            const dx=clamp(target-e.x,-122,122);
-            if(Math.abs(dx)>1){
-              e.dir=Math.sign(dx);
-              e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
-            }
-          }
-        }
-        if(following){
-          if(!e.bound&&!approach&&Math.abs(e.home-e.x)<=3)e.x=e.home;
-        }else if(!e.timer && !e.bound && Math.abs(e.home-p.x)>55){
-          e.action='idle';
-          e.y=e.floor;
-        }
-        if(!following)return;
+      if(e.bound){
+        const b=e.bound;
+        b.age=Math.min(b.duration,b.age+dt);
+        const u=b.age/b.duration;
+        e.x=b.start+(b.end-b.start)*u;
+        e.y=e.floor-4*u*(1-u)*b.height;
+        if(u===1){e.bound=null;e.wait=.18}
+      }else if(e.wait>0)e.wait=decay(e.wait,dt);
+      else{
+        const dx=clamp((approach?p.x-Math.sign(p.x-e.x)*49:e.home)-e.x,-94,94);
+        if(Math.abs(dx)>3 && (!approach || Math.abs(p.x-e.x)>53)){
+          e.dir=Math.sign(dx);
+          e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
+        }else if(!approach)e.x=e.home;
       }
       const dx=p.x-e.x;
       if(!e.bound && Math.abs(dx)>24)e.dir=Math.sign(dx);
@@ -1318,8 +1436,10 @@
         p.ground = true;
         this.dog.dash = this.dog.idle = this.dog.vx = this.dog.scout = 0;
         this.dog.leap = null;
-        this.dog.x = this.dogDestination();
-        this.dog.y = this.bankY(this.dog.x);
+        if(!this.dog.chasing){
+          this.dog.x = this.dogDestination();
+          this.dog.y = this.bankY(this.dog.x);
+        }
       }
       this.attempt=null;
       this.offerHelp(obstacle);
@@ -1351,6 +1471,7 @@
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
         if(foe?.type==='pin')return 'У Пыхти нажми на Клюкву!';
         if(foe?.type==='cat')return 'Позови Клюкву или прыгни на спицу!';
+        if(this.safe.amplitude)return 'Поднимись на спице и прыгай!';
         if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
       }
       if(this.level===0 && !obstacle){
