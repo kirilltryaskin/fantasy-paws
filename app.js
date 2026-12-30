@@ -36,7 +36,6 @@ for(const button of document.querySelectorAll('[data-key]')){
   };
 }
 const dadButton=$('[data-key=dad]');
-dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
 document.oncontextmenu=e=>e.preventDefault();
 const book=$('#book');
 const icons={
@@ -255,6 +254,7 @@ function frame(now){
 }
 window.addEventListener("hashchange",()=>location.reload());
 paint.ready.then(()=>{
+  dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
   home();
   const level=['#meadow','#forest','#sky','#yarn','#amber'].indexOf(location.hash);
   if(level>=0 && !canStart(records,level)){

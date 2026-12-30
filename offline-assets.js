@@ -6,7 +6,11 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-Vwu+62W2NAarZarGJw5GWDx22crwkG7UCmm8y9CqT7Y="
+    "sha256-P36Wi+TMt+mDTQCteTPuz2Ecs36BThS0tw+kVO74orI="
+  ],
+  [
+    "art/dad.png",
+    "sha256-+XNWpr95BGcVOnUkim28anYCJFCEdvNiP7LBpkr2LhQ="
   ],
   [
     "art/items.png",
@@ -90,7 +94,7 @@ self.offlineAssets = [
   ],
   [
     "dad.js",
-    "sha256-KP6Z0+irGVCEAhectzWscAYTSWtb5A3295hRakeiedI="
+    "sha256-TH9ihWpGByzzrNbEwgABTSbGilLgp3Na1kkaZJsD5MY="
   ],
   [
     "feedback.js",
@@ -110,7 +114,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-FbhiPZpD3JJQ621di6j9EZcpCUhJGEmFRLQWh0+69Os="
+    "sha256-kvDEA5+AjzSm12SHXg2s1QCw0EE9XXDNmgyDIjQrC6c="
   ],
   [
     "sound.js",
