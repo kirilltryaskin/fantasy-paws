@@ -31,13 +31,14 @@ svg{display:block;fill:currentColor;pointer-events:none;width:55%}
 #pause,#sound{right:max(3%,var(--right));width:12cqh;height:12cqh}
 nav{position:absolute;left:max(3%,var(--left));right:max(3%,var(--right));bottom:max(4%,var(--bottom));display:flex;align-items:center;gap:2cqw}
 nav button{position:relative;width:max(48px,16.5cqh);aspect-ratio:1;border-radius:50%;border:2px solid #fffc;color:white;background:#21151266;box-shadow:0 1px 3px #24120970}
-[data-key=dad]{margin-left:auto;overflow:hidden;background:#ffedc5cf;width:max(46px,15cqh)}
-[data-key=dad] canvas{pointer-events:none}
+[data-key=dad]{margin-left:auto}
+[data-key=dad],[data-key=paw]{overflow:hidden;background:#ffedc5cf}
+nav canvas{pointer-events:none}
 [data-key=dad].help{border-color:#ffe060;outline:3px solid #9c4218;animation:callDad 1s ease-in-out infinite alternate}
 @keyframes callDad{to{box-shadow:0 0 0 1.2cqh #ffe060aa}}
-[data-key=paw]{background:#00464399}
-[data-key=paw].wait>svg{opacity:.15}
-[data-key=paw] span{position:absolute;height:8cqh}
+[data-key=paw] span{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+[data-key=paw].wait span{background:#251710b8}
+[data-key=paw] .ink{height:56%;width:auto}
 [data-key=jump]{background:#a12818aa;width:max(54px,18.5cqh)}
 nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 #menu{display:grid;place-items:center;background:linear-gradient(90deg,#ffefd5db,#fff2d6ae 35%,transparent 61%)}

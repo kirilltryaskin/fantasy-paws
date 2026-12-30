@@ -615,6 +615,9 @@ const paint = (() => {
   function story(film,g){
     yarnStory.draw(film,g,{ctx,draw,knitting,drawAgnes,drawDog,team,poses,rest,gestures,sprite,shadow,platform,item,bg});
   }
+  function dogPortrait(canvas){
+    canvas.getContext('2d').drawImage(team,157,637,204,204,0,0,canvas.width,canvas.height);
+  }
   images.push(dadArt.sheet);
-  return {draw,burst,story,retry,ready:Promise.all(images.map(i=>i.decode()))};
+  return {draw,burst,story,retry,dogPortrait,ready:Promise.all(images.map(i=>i.decode()))};
 })();

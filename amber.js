@@ -119,12 +119,33 @@ const amber=(()=>{
     }
     ctx.restore();
   }
+  // Shallow, broken impressions in the same sandstone face as the flecks.
+  function fossil(g,x,y,scale,tilt){
+    g.save();
+    g.translate(x,y);g.rotate(tilt);g.scale(scale,Math.abs(scale)*.72);
+    g.beginPath();
+    for(let i=0;i<111;i++){
+      const a=i/10,r=1+.14*a*a;
+      const x=r*Math.cos(a),y=r*Math.sin(a);
+      if(i===82)g.moveTo(x,y);
+      else if(i<78 || i>82)g.lineTo(x,y);
+      if(i>57 && i%4===0){
+        g.quadraticCurveTo(x*.83-y*.13,y*.83+x*.13,x*.54,y*.54);
+        g.moveTo(x,y);
+      }
+    }
+    g.strokeStyle='#78382099';g.lineWidth=1.8;g.stroke();
+    g.translate(0,1.3);
+    g.strokeStyle='#ffcb7c80';g.lineWidth=1;g.stroke();
+    g.restore();
+  }
   function rock(ctx,s){
     const w=s.w,h=390-s.y,key=w+':'+h;
     if(!stones.has(key))stones.set(key,layer(w+8,h,(g,rnd,poly,oval,wash)=>{
       g.translate(4,0);
       g.beginPath();g.roundRect(0,1,w,h+25,12);g.clip();
       wash(0,h,'#eca03e','#cb672d','#8d392b','#562538');
+      const fossils=w>200 ? {57:w*.3,139:w*.77} : {16:w*.64};
       for(let y=16;y<h;y+=41){
         for(let x=-rnd()*65;x<w;){
           const a=46+rnd()*77;
@@ -134,6 +155,10 @@ const amber=(()=>{
           poly('#e47b32',x+2,y+2,x+a-2,y,x+a-7,y+16,x+a-28,y+30,x-3,y+21);
           poly('#ffb641',x+2,y+2,x+a-2,y,x+a-18,y+7,x+17,y+10,x-2,y+16);
           for(let j=0;j<9;j++)oval('#78342552',x+rnd()*a,y+9+rnd()*22,rnd()*4,1+rnd());
+          // Embed before painting the neighbouring strata so cracks interrupt the shell.
+          if(x<=fossils[y] && fossils[y]<x+a){
+            fossil(g,x+a*.48,y+21,y===57 ? 1.14 : -.84,y===139 ? .42 : -.25);
+          }
           x+=a;
         }
       }
@@ -144,16 +169,6 @@ const amber=(()=>{
       g.fillStyle='#fff5a2';g.fillRect(0,0,w,5);
       for(let i=0;i<w/6;i++)oval('#fff59899',rnd()*w,4+rnd()*9,2+rnd()*4,1.4);
       g.strokeStyle='#58252a';g.lineWidth=7;g.beginPath();g.roundRect(0,1,w,h+25,12);g.stroke();
-      // A fossil curl preserved in the amber.
-      g.translate(w/2,80);
-      oval('#772e24',0,0,34,32);
-      oval('#aa4a26',0,-2,31,29);
-      oval('#e37728',0,-2,26,26);
-      for(const [width,color] of [[11,'#823428'],[6,'#ffd05f']]){
-        g.beginPath();
-        for(let a=0;a<12.6;a+=.1)g.lineTo((2+1.85*a)*Math.cos(a),(2+1.85*a)*Math.sin(a));
-        g.lineWidth=width;g.strokeStyle=color;g.stroke();
-      }
     }));
     ctx.drawImage(stones.get(key),s.x-4,s.y,w+8,h);
   }

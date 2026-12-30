@@ -254,6 +254,7 @@ function frame(now){
 }
 window.addEventListener("hashchange",()=>location.reload());
 paint.ready.then(()=>{
+  paint.dogPortrait(paw.firstElementChild);
   dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
   home();
   const level=['#meadow','#forest','#sky','#yarn','#amber'].indexOf(location.hash);

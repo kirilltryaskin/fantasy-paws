@@ -906,8 +906,8 @@
         if(!obstacle && !this.stars[3].taken && Math.abs(x-this.stars[3].x)<165)
           return 'После чиха прыгни на Пыхтю!';
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
-        if(foe?.type==='pin')return 'Нажми лапку у Пыхти!';
-        if(foe?.type==='cat')return 'Лапка или прыжок на спицу!';
+        if(foe?.type==='pin')return 'У Пыхти нажми на Клюкву!';
+        if(foe?.type==='cat')return 'Позови Клюкву или прыгни на спицу!';
         if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
       }
       if (this.level===0 && !obstacle && x >= 3800 && x < 4020) return 'Прыгни на гриб!';
@@ -927,8 +927,8 @@
           ['log', 'spike', 'blob', 'cloud'].includes(o.type) && (o.home || o.type === 'log'))
         .sort((a, b) => a.x - b.x)[0];
       if (next?.type === 'cloud' && next.home) return 'Следи за Тучей!';
-      if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми лапку или перепрыгни!';
-      if (next?.type === 'blob') return 'Прыгни на Ворчуна или нажми лапку!';
+      if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми на Клюкву или перепрыгни!';
+      if (next?.type === 'blob') return 'Прыгни на Ворчуна или позови Клюкву!';
       if (next?.type === 'log') return 'Держи → и нажми ↑!';
       if(this.safe.base && !obstacle && this.safe.x+this.safe.w-x>=155)return 'Подойди к краю!';
       if(this.level===2 && (obstacle || this.safe.x+this.safe.w-x<155)){

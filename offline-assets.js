@@ -2,11 +2,11 @@
 self.offlineAssets = [
   [
     "amber.js",
-    "sha256-YgxqJQllgGKu+2Cj6IBxBeOnan79arMC0NpsWTy0Go4="
+    "sha256-kOZMav06w8HxjUsJFlnnbapAa9fi913rgm0v7c+9qdU="
   ],
   [
     "app.js",
-    "sha256-P36Wi+TMt+mDTQCteTPuz2Ecs36BThS0tw+kVO74orI="
+    "sha256-cDKt9nDAfZnKMROhxqDS9mi9Yzwd93PjiWCx6qhgPIM="
   ],
   [
     "art/dad.png",
@@ -102,11 +102,11 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-59upUZNgAUaQC24VbujoGXMs7DKr1WnrM6QLdnOxMVs="
+    "sha256-k3h4raxiVPboK1lt8gETiUmhEeDpiajrR0CQ//XzxF4="
   ],
   [
     "index.html",
-    "sha256-YgKxcoVNQFB0KgaOyymcCQ2kzrBPisA0qi1n2Bx7p1U="
+    "sha256-cNxM31ueMVXu+C1R0lnofu3rTf8kaAclWzaZAGHVV+0="
   ],
   [
     "lettering.js",
@@ -114,7 +114,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-kvDEA5+AjzSm12SHXg2s1QCw0EE9XXDNmgyDIjQrC6c="
+    "sha256-U4Uu0m7AoVEZ3Wo3I54atx0mO9LTcyP2j3UXnziaNeA="
   ],
   [
     "sound.js",
@@ -126,7 +126,7 @@ self.offlineAssets = [
   ],
   [
     "style.css",
-    "sha256-9lA9B+Pq5qJeyDRTaFgHwlmk7dzKJs5HEwZ+e8FXslA="
+    "sha256-+38tmTdrdF7I3Tmol8LRkCTwGhKgvTka+rXdxTHUcFY="
   ],
   [
     "wool.js",
