@@ -54,13 +54,84 @@ const paint = (() => {
     ctx.restore();
   }
 
+  // Preserve the painted head, shirt, backpack and trainers. Articulate the
+  // limbs around the hip, so the support foot can stay planted during a step.
+  const torso=new Path2D('M0 0H330V168H223L256 210 230 239 223 236 210 292Q178 271 136 295L111 281 117 267 70 245 54 192 91 161H0Z');
+  const pack=new Path2D('M75 240 Q82 214 115 194 L142 211 115 263 93 258Z');
+  const trainer=new Path2D('M16 12L51 14 52 38Q75 60 81 67L87 90 6 94Z');
+  function limb(x,y,u,v,r,color){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+    ctx.lineWidth=r+1.9;ctx.strokeStyle='#4b231e';ctx.stroke();
+    ctx.lineWidth=r;ctx.strokeStyle=color;ctx.stroke();
+  }
+  function leg(x,y,angle,near){
+    const skin=near?'#ffb47d':'#df8758', shorts=near?'#57374b':'#402735';
+    const d=Math.hypot(x,y), bend=Math.sqrt(Math.max(0,19*19-d*d/4))/d;
+    const k=x/2+y*bend, h=y/2-x*bend;
+    limb(k,h,x,y,6.6,skin);
+    limb(0,0,k,h,8.5,skin);
+    limb(0,0,k*.53,h*.53,12,shorts);
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    ctx.scale(.235,.235);ctx.translate(-33,-45);ctx.clip(trainer);
+    ctx.drawImage(team,140,445,135,100,0,0,135,100);ctx.restore();
+  }
+  function arm(x,y,swing,flex,near){
+    const skin=near?'#ffb883':'#e48c60';
+    const a=15*Math.sin(swing),b=15*Math.cos(swing);
+    const u=a+13*Math.sin(swing+flex),v=b+13*Math.cos(swing+flex);
+    ctx.save();ctx.translate(x,y);
+    limb(a,b,u,v,6.1,skin);
+    limb(0,0,a,b,7,skin);
+    limb(0,0,a*.33,b*.33,10,near?'#fff0d6':'#ecc8a8');
+    ctx.translate(u,v);ctx.rotate(swing*.45);
+    ctx.drawImage(team,389+271,53+172,40,43,-5,-5,10,11);
+    ctx.restore();
+  }
   function drawAgnes(p,seconds,t,surface) {
-    if(p.ground && seconds>=1.75) {
-      knitting(p,seconds-1.75,surface);
+    if(p.ground && seconds>=1.75)return knitting(p,seconds-1.75,surface);
+    const sink=Math.sin(Math.PI*(p.landing||0)/.15);
+    if(p.ground && !p.vx && !sink){
+      sprite(team,poses[0],p.x,p.y,50,116+Math.sin(t*3)*1.3,p.dir);
       return;
     }
-    const pose=!p.ground?3:p.vx?1+Math.floor(p.stride/28)%2:0;
-    sprite(team,poses[pose],p.x,p.y,[50,86,65,101][pose],pose===3?107:116+(pose?0:Math.sin(t*3)*1.3),p.dir);
+    const phase=(p.stride||0)/84;
+    const air=!p.ground, speed=p.vx?1:0;
+    const rise=Math.max(-1,Math.min(1,-(p.vy||0)/500));
+    const tuck=1-rise*rise;
+    const lead=p.lead||1;
+    const swing=air?lead*(.38+.51*rise+.25*tuck):Math.cos((phase-.09)*2*Math.PI)*.96*speed;
+    const lift=air?0:Math.sin(phase*2*Math.PI)**2*4*speed;
+    const hip=41+lift-6*sink;
+    ctx.save();ctx.translate(p.x,p.y-hip);ctx.scale(p.dir,1);ctx.lineCap='round';
+    function foot(side){
+      if(air){
+        const front=side===lead;
+        const split=(speed?1:.52)*(.5+.5*rise+.6*tuck);
+        leg(front?16*split:-21*split,31-(front?16:10)*tuck-(front?0:6)*rise,
+          front?-.22*tuck:.28+.84*split,side>0);
+      }else{
+        const f=(phase+(side>0?0:.5))%1;
+        // Support for 34 world pixels. Fold the knee on the return stroke.
+        const u=Math.max(0,(f-34/84)*84/50);
+        const x=u? -17*Math.cos(Math.PI*u)-10*Math.sin(2*Math.PI*u):17-84*f;
+        leg(speed*x+side*2,hip-10-15*Math.sin(Math.PI*u)*speed,
+          speed*(1.15*Math.sin(Math.PI*u)-.24*Math.sin(2*Math.PI*u)),side>0);
+      }
+    }
+    const lean=.035+.12*sink+(air?-.13*rise:.035*swing);
+    const flex=air ? .97+.48*rise : 1.48;
+    ctx.save();ctx.rotate(lean);
+    arm(9,-24,swing+.1,flex,false);
+    ctx.restore();
+    foot(-1);foot(1);
+    ctx.rotate(lean);
+    ctx.save();ctx.scale(.25,.25);ctx.translate(-166,-293);ctx.clip(torso);
+    ctx.drawImage(team,...poses[1],0,0,359,486);
+    ctx.fillStyle='#457471';ctx.fill(pack);
+    ctx.lineWidth=4;ctx.strokeStyle='#293634';ctx.stroke(pack);
+    ctx.restore();
+    arm(-3,-25,-swing-.05,flex,true);
+    ctx.restore();
   }
 
   function drawDog(dog){

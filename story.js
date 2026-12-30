@@ -58,7 +58,7 @@ const yarnStory=(()=>{
         if(dive>.72){c.beginPath();c.rect(0,0,844,270);c.clip()}
         c.translate(px,py);
         c.rotate(dive*.55+.21*jump(clamp((t-4.23)/.71)));
-        drawAgnes({x:0,y:0,dir:1,ground:!dive,vx:jog>0&&jog<1?240:0,stride:jog*200},0,t);
+        drawAgnes({x:0,y:0,dir:1,ground:!dive,vy:500*(2*dive-1),vx:jog>0&&jog<1?240:0,stride:jog*200},0,t);
         c.restore();
       }
     }
@@ -97,7 +97,7 @@ const yarnStory=(()=>{
     const py=295-410*(1-u*u)-15*jump(clamp((t-7.78)/.26));
     const dy=295-370*(1-v*v)-10*jump(clamp((t-7.45)/.24));
     shadow(224,295,25*u);shadow(331,295,36*v);
-    drawAgnes({x:224,y:py,dir:1,ground:u===1,vx:0},0,t);
+    drawAgnes({x:224,y:py,dir:1,ground:u===1,vy:500*u,vx:0},0,t);
     drawDog({x:331,y:dy,dir:1,idle:0,ground:v===1,dash:0});
     ball(c,395+86*ease((t-7)/1.2),282-140*jump(clamp((t-7)/.81)),t*8);
   }

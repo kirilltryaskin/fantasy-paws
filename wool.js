@@ -240,22 +240,39 @@ const wool=(()=>{
       ellipse(c,263,280,14,20,'#57191a');
     }
   }
+  // Paint moving parts around their joints in the kitten's 400px atlas cell.
+  const tail=path('M315 216 Q374 176 326 166 L283 153 283 59 400 55 400 239 357 242Z');
+  const paw=path('M118 250L96 286 0 270 0 172 58 185Z');
+  const kitten=path('M0 0H280L286 154 324 199 361 242 400 270V400H0V277L96 286 118 250 58 185 0 172Z');
   function cat(c,e,t){
     const playing=e.action==='chase';
-    c.translate(e.x,e.y+1);c.scale(-e.dir,1);
+    const u=e.bound?e.bound.age/e.bound.duration:0;
+    const reach=Math.sin(Math.PI*u);
+    const crouch=Math.sin(Math.PI*(e.wait||0)/.18);
+    const tap=Math.max(0,Math.sin(t*4))**3;
     if(!playing){
-      const string=path('M-34 -29 Q-62 -18 -45 0 T-77 -6');
+      // The yarn stays where the kitten dropped it, even when it turns.
+      c.save();c.translate(e.home,e.floor);
+      const x=-65+tap*9;
+      const string=new Path2D();string.moveTo(-21,-10);
+      string.bezierCurveTo(-40,-39,-38,15,x,-8);
       cord(c,string,berry,3);
-      c.save();c.translate(-77+Math.sin(t*4)*4,-7);c.rotate(Math.sin(4*t)*.4);
+      c.translate(x,-11);c.rotate(tap*.8);
       ellipse(c,0,0,12,12,berry[0]);ellipse(c,0,0,10,10,berry[1]);
       stroke(c,path('M-9 -3 Q-3 -4 5 -8 M-8 4 Q0 0 8 -1 M-3 9 Q4 5 9 4'),berry[2],2);
       c.restore();
     }
-    c.rotate(Math.sin(t*(playing?16:6))*(playing ? .12:.033));
-    const h=(playing?67:60)+Math.sin(7*t)*2;
-    c.scale((playing?82:73)/400,h/400);c.translate(-200,-395);
-    c.drawImage(wool.art,0,0,400,400,0,0,400,400);
-    if(playing||t%2.6<.15){
+    c.translate(e.x,e.y+1);c.scale(-e.dir,1);
+    c.scale((75+6*reach+3*crouch)/400,(65-6*crouch+Math.sin(4*t))/400);
+    c.translate(-200,-395);
+    function part(mask,x,y,angle){
+      c.save();c.translate(x,y);c.rotate(angle);c.translate(-x,-y);
+      c.clip(mask);c.drawImage(wool.art,0,0,400,400,0,0,400,400);c.restore();
+    }
+    part(tail,343,223,.15*Math.sin(5*t)+.18*reach);
+    part(paw,111,268,playing ? .55*reach-.32-.29*tap : -.72*tap);
+    part(kitten,200,395,0);
+    if(t%2.6<.13||crouch>.85){
       ellipse(c,96,152,13,21,'#f2b262');
       ellipse(c,151,185,24,13,'#f7bd78');
       stroke(c,path('M85 148 Q98 137 108 158 M133 179 Q150 166 171 189'),'#4b2514',8);

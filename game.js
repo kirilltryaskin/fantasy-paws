@@ -196,6 +196,7 @@
 
     tick(dt, direction) {
       const p = this.p;
+      p.landing=decay(p.landing||0,dt);
       const feetBeforeLift=p.y;
       this.time+=dt;
       if(this.unravel){
@@ -230,6 +231,8 @@
         this.jumpBuffer = this.coyote = 0;
         this.attempt = this.stars.find(s => s.launch && !s.taken &&
           Math.abs(s.x-p.x)<65 && p.y===294);
+        p.lead=-(p.lead||1);
+        p.landing=0;
         p.vy = -JUMP;
         if (this.spring && p.y === this.spring.y && onTop(p.x,this.spring)) this.bounce(this.spring);
         else this.events.push('jump');
@@ -282,7 +285,7 @@
           this.respawnX = clamp(p.x, s.x + 75, s.x + s.w - 75);
         }
       }
-      if (p.ground && !grounded) this.events.push('land');
+      if (p.ground && !grounded){p.landing=.15;this.events.push('land')}
       if (p.ground) p.stride += Math.abs(p.x-prevX);
       this.rest = p.ground && !this.controlsHeld ? this.rest + dt : 0;
       if (p.y > 430) this.hurt(this.safe);
@@ -438,6 +441,7 @@
           if (t >= .5) {
             if(e.type==='cat'){
               e.action='chase';
+              e.wait=.16;
               e.timer=3.6;
               this.events.push('meow');
             }else if (e.type === 'spike') {
@@ -622,21 +626,42 @@
       const p=this.p;
       if(e.action==='chase'){
         e.timer=decay(e.timer,dt);
-        const t=3.6-e.timer;
-        const target=e.timer>.8 ? clamp(this.dog.x,e.home-122,e.home+122) : e.home;
-        e.dir=Math.sign(target-e.x)||e.dir;
-        e.x+=clamp(target-e.x,-202*dt,202*dt);
-        e.y=e.floor-Math.abs(Math.sin(t*8))*16;
-        if(!e.timer && Math.abs(e.home-p.x)>55){
+        // Pick a landing once per bound. Never swivel in flight or jump in place.
+        if(e.bound){
+          const b=e.bound;
+          b.age=Math.min(b.duration,b.age+dt);
+          const u=b.age/b.duration;
+          e.x=b.start+(b.end-b.start)*u;
+          e.y=e.floor-4*u*(1-u)*b.height;
+          if(u===1){
+            e.bound=null;
+            e.wait=.18;
+          }
+        }else if(e.wait>0)e.wait=decay(e.wait,dt);
+        else if(e.timer){
+          const delta=this.dog.x-e.x;
+          const returning=e.timer<1.1;
+          const target=returning?e.home:clamp(this.dog.x-Math.sign(delta)*46,e.home-122,e.home+122);
+          if(returning || Math.abs(delta)>66){
+            const dx=clamp(target-e.x,-122,122);
+            if(Math.abs(dx)>1){
+              e.dir=Math.sign(dx);
+              e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
+            }
+          }
+        }
+        if(!e.timer && !e.bound && Math.abs(e.home-p.x)>55){
           e.action='idle';
           e.y=e.floor;
         }
         return;
       }
-      e.dir=Math.sign(p.x-e.x)||e.dir;
-      // The kitten catches the yarn on the lower path. Take the needle or call Klyukva.
-      if(Math.abs(e.x-p.x)<47 && p.y>e.floor-55){
-        p.x=e.x+47*e.dir;
+      const dx=p.x-e.x;
+      if(Math.abs(dx)>24)e.dir=Math.sign(dx);
+      // Walking into the yarn blocks the player. Jumping over must not snap
+      // Agnes back to the side the kitten happened to be facing.
+      if(Math.abs(dx)<47 && p.y>e.floor-55){
+        p.x=e.x+47*(Math.sign(dx)||e.dir);
         p.vx=0;
       }
     }
