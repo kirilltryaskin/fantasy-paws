@@ -109,6 +109,10 @@ self.offlineAssets = [
     "sha256-tDChVJLInfVkrNXhhsyHPS0u67x7LWNCMrfpFS2D2eA="
   ],
   [
+    "audio/whistle.mp3",
+    "sha256-/mDlO0XOXBkdOWFN1BvYT8+u745svbdNYqum2tnpVbM="
+  ],
+  [
     "breeze.js",
     "sha256-qBpltC8qxdV6kNbYDj82heKbjpdBu9QkCok4egweT5g="
   ],
@@ -150,7 +154,7 @@ self.offlineAssets = [
   ],
   [
     "sound.js",
-    "sha256-/RlEgdE5fnbmXYA396Z8UuaCVu7ms3IUNVbEs8OGlA4="
+    "sha256-GWcWm9c+8TLijpoOYQ6ZbPK0RIev/MxGQWRUfGZAI7Y="
   ],
   [
     "story.js",

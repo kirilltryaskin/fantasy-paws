@@ -38,7 +38,7 @@ const sound = (() => {
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
       effects=context.createGain();
       effects.connect(context.destination);
-      for(const name of ['bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
+      for(const name of ['whistle','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
   }
@@ -176,8 +176,9 @@ const sound = (() => {
       case 'land':rustle(890,.16,.29);slide(150,56,.115,.083);stepAt=now+.16;break;
       case 'jump':slide(245,645,.19,.09);rustle(1600,.13,.09);break;
       case 'paw':
-        sample('drift',.17,1.3);
-        if(clips.bark)sample('bark',.54,1,.08);
+        sample('whistle',.38);
+        sample('drift',.13,1.3);
+        if(clips.bark)sample('bark',.54,1,clips.whistle ? .45 : .08);
         else slide(260,97,.14,.08,0,'triangle');
         break;
       case 'star': {
