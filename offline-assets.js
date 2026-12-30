@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-aS+014UXLH6+LhBtv229gfWiYN2AaTV7bbw3lQNm2Xw="
+    "sha256-WWyAX8YTVIhMhREp87AcdWoFk5tWuExHak7edrcjjsk="
   ],
   [
     "art/dad.png",
@@ -106,7 +106,7 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-HLLsbVQay6t2hQdOTpVLZ9K93CIazuXMUkb/lu8BZ/E="
+    "sha256-KUjt/4ZeOQedhNpRv7ZQh6T8o7gbUXNVfvapi83rZgc="
   ],
   [
     "index.html",
@@ -134,7 +134,7 @@ self.offlineAssets = [
   ],
   [
     "style.css",
-    "sha256-vCgWKFgqMFlxhFqASbPUtLD9j9itOz+x28EUmWMZ75o="
+    "sha256-zJqBw4ZrInZbAi2cJ/0mrgCISRTHu2jgVP0afJHuYWo="
   ],
   [
     "wool.js",

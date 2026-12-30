@@ -158,6 +158,7 @@ function start(index){
 const restart=()=>start(game.level);
 function resume(){
   cancelAnimationFrame(anim);
+  dadButton.hidden=!game.canCallDad;
   clearInput();mode='play';menu.hidden=true;hud.hidden=false;$('#sound').hidden=true;
   unlock();sound.setPlaying(true);updateHud();last=performance.now();
 }

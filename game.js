@@ -573,6 +573,8 @@
       this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
     }
 
+    get canCallDad(){return this.level>=2}
+
     get dadHint(){
       return !!(this.hint && this.nearCliff() && !this.dad?.rock);
     }
@@ -582,6 +584,7 @@
     }
 
     callDad(){
+      if(!this.canCallDad)return;
       const rock=this.nearCliff(), {p,dog,safe}=this;
       if(this.dad && (!rock || this.dad.rock===rock))return;
       const options=['wave','wink','thumb','kiss'];
