@@ -92,7 +92,7 @@ const opening=(()=>{
   const theme=new Audio('audio/intro.mp3');
   theme.preload='auto';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const direct=['#sky','#forest','#meadow','#yarn','#amber','#result'].includes(location.hash);
+  const direct=['#sky','#forest','#meadow','#yarn','#amber','#wind','#honey','#result'].includes(location.hash);
   let ready=false,finished=false,started=false,timer,fade,arrival;
   function show(){
     if(!finished)return;

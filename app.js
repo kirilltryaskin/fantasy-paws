@@ -4,7 +4,7 @@ const menu=$('#menu'), hud=$('#hud'), paw=$('[data-key=paw]');
 const portrait=matchMedia('(orientation:portrait)');
 let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
 try { storage=window.localStorage; } catch {}
-const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек','Янтарные скалы'];
+const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек','Янтарные скалы','Буквы на ветру','Медовая переправа'];
 const records=levels.map((_,i)=>readRecords(storage,i));
 const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
 const pressed=new Map(), taps=new Set();
@@ -17,7 +17,41 @@ function soundIcon(){
 }
 soundIcon();
 $('#sound').onclick=()=>{muted=!muted;if(muted)opening.stop();sound.setEnabled(!muted);soundIcon();unlock();effect('star')};
+// Puzzle targets live on the canvas. In portrait the stage is rotated clockwise.
+let gesture=null;
+function hitItem(e){
+  const r=hud.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  return game.scenery.hit(game.question||game.nearScale,844*(portrait.matches?y:x),390*(portrait.matches?1-x:y));
+}
+function releaseItem(){
+  if(gesture)gesture.q.hover=null;
+  gesture=null;
+}
+hud.addEventListener('pointerdown',e=>{
+  if(mode!=='play'||!(game.question||game.nearScale)||!e.isPrimary||e.button!==0||e.target!==hud)return;
+  const index=hitItem(e);
+  if(index<0)return;
+  hud.setPointerCapture(e.pointerId);
+  gesture={q:game.question||game.nearScale,id:e.pointerId};
+  gesture.q.hover=index;
+});
+hud.addEventListener('pointermove',e=>{
+  if(gesture?.id===e.pointerId && (gesture.q!==(game.question||game.nearScale)||hitItem(e)!==gesture.q.hover))releaseItem();
+});
+hud.addEventListener('pointerup',e=>{
+  if(gesture?.id!==e.pointerId)return;
+  if(gesture.q===(game.question||game.nearScale) && hitItem(e)===gesture.q.hover){
+    game.chooseItem(gesture.q.hover);
+    effect('tick');feedback.pulse(18);
+  }
+  releaseItem();
+});
+for(const event of ['pointercancel','lostpointercapture'])hud.addEventListener(event,e=>{
+  if(gesture?.id===e.pointerId)releaseItem();
+});
 function clearInput(){
+  releaseItem();
   pressed.clear();taps.clear();
   document.querySelectorAll('.down').forEach(el=>el.classList.remove('down'));
 }
@@ -103,20 +137,23 @@ function choose(scores){
     button.setAttribute('aria-label',name);
     if(current)button.setAttribute('aria-current','step');
     let caption='<i class="gold"></i>'+ink(records[i].stars+' / 12');
-    if(locked)caption=ink(['','Пройди луг','Пройди лес','Пройди башню','Пройди долину'][i]);
+    if(locked)caption=ink(['','Пройди луг','Пройди лес','Пройди башню','Пройди долину','Пройди скалы','Пройди буквы'][i]);
     else if(current)caption=icon('play')+ink('Ты здесь');
     button.innerHTML='<span class="view"><b>'+ink(i+1)+'</b>'+
       (locked?'<span class="padlock">'+icon('lock')+'</span>':'')+'</span>'+
       '<span class="placeName">'+ink(name)+'</span><span class="best">'+caption+'</span>';
     button.onclick=()=>scores?historyPage(()=>choose(true),i):start(i);
-    if(i===4){
+    if(i>=4){
       const cover=document.createElement('canvas');
       cover.width=360;cover.height=200;
-      amber.thumbnail(cover);
+      [amber,wind,honey][i-4].thumbnail(cover);
       button.querySelector('.view').prepend(cover);
     }
     $('.places').append(button);
   });
+  const places=$('.places');
+  const current=places.querySelector('[aria-current]')||places.lastElementChild;
+  places.scrollLeft=current.offsetLeft-places.clientWidth/2+current.offsetWidth/2;
 }
 function historyPage(back,index=game.level){
   const best=records[index];
@@ -213,6 +250,13 @@ function result(animate){
   tally(performance.now());
 }
 function updateHud(){
+  const controls=$('nav');
+  if(hud.question!==game.question || hud.pick!==game.question?.pick){
+    hud.question=game.question;hud.pick=game.question?.pick;
+    if(!game.nearScale)clearInput();
+    controls.hidden=!!game.question && (game.level===5 || game.question.pick!==null);
+    $('#score').hidden=!!game.question;
+  }
   const hp=$('#hp');
   if(hp.dataset.n!==String(game.hp)){
     hp.innerHTML=Array.from({length:3},(_,i)=>'<span style="color:'+(i<game.hp?'#c6382e':'#cdb592')+'">'+icon('heart')+'</span>').join('');
@@ -271,7 +315,7 @@ paint.ready.then(()=>{
   dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
   home();
   opening.ready();
-  const level=['#meadow','#forest','#sky','#yarn','#amber'].indexOf(location.hash);
+  const level=['#meadow','#forest','#sky','#yarn','#amber','#wind','#honey'].indexOf(location.hash);
   if(level>=0 && !canStart(records,level)){
     paint.draw(game,0,0,true);
     choose(false);

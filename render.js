@@ -405,18 +405,100 @@ const paint = (() => {
       sparks.push({x,y,vx:Math.cos(a)*110,vy:Math.sin(a)*110-40,life:.48});
     }
   }
+  // Distant details follow the camera much more slowly than the playable ground.
+  function breezeInLandscape(level,t){
+    ctx.save();
+    ctx.lineCap='round';
+    if(level===0 || level===3){
+      const woolly=level===3;
+      for(let i=0;i<3;i++){
+        const a=t+i*5.7;
+        const x=(116+i*337+t*13+960-cam*.055)%960-58;
+        const y=159+i*27+16*Math.sin(a*1.6)+6*Math.sin(a*3);
+        ctx.save();
+        ctx.translate(x+17*Math.sin(a*.9),y);
+        ctx.rotate(.3+.32*Math.cos(a*1.6));
+        ctx.scale(.62+.38*Math.sin(a*14),1);
+        ctx.strokeStyle=woolly?'#88436b':'#773e30';
+        ctx.fillStyle=woolly?(i===1?'#ffc458':'#fc94ba'):(i===1?'#ffad46':'#fff5ce');
+        ctx.lineWidth=woolly?1.8:1;
+        for(const side of [-1,1]){
+          ctx.beginPath();
+          ctx.ellipse(side*4,-2,3.8,5.7,side*.73,0,Math.PI*2);
+          ctx.moveTo(side*3+2.8,3);ctx.ellipse(side*3,3,2.8,2.7,0,0,Math.PI*2);
+          ctx.fill();ctx.stroke();
+          if(woolly){
+            ctx.beginPath();ctx.ellipse(side*4,-2,1.3,3.2,side*.73,0,Math.PI*2);ctx.stroke();
+          }
+        }
+        ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(-1,-4,2,9);
+        ctx.restore();
+      }
+    }else if(level===1 || level===4){
+      for(let i=0;i<7;i++){
+        const u=(i*.382+t*(.112+.007*i))%1;
+        const x=(1956+i*423+u*137+17*Math.sin(13*u+i)-cam*.06)%978-60;
+        ctx.save();
+        ctx.translate(x,30+u*247+8*Math.sin(19*u+i));
+        ctx.rotate(.6+Math.sin(10*u+i));
+        ctx.scale(1,.65+.34*Math.cos(u*26));
+        ctx.globalAlpha=.78*Math.min(1,u*7,(1-u)*7);
+        ctx.fillStyle=level===1?(i%2?'#fbcc75':'#b7d568'):(i%2?'#f3924c':'#ffce73');
+        ctx.beginPath();ctx.moveTo(-7,0);ctx.quadraticCurveTo(-2,-7,7,0);
+        ctx.quadraticCurveTo(2,7,-7,0);ctx.fill();
+        ctx.strokeStyle='#8c542d';ctx.lineWidth=.9;
+        ctx.beginPath();ctx.moveTo(-9,0);ctx.lineTo(3,0);ctx.stroke();
+        ctx.restore();
+      }
+    }else if(level===2){
+      ctx.strokeStyle='#fff5cf';
+      for(let i=0;i<8;i++){
+        const x=(977+139*i-cam*.044)%940-48,y=20+(i*61)%93;
+        const r=1+2.7*Math.sin(t*1.6+i*7)**6;
+        ctx.globalAlpha=r*.22;
+        ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);
+        ctx.moveTo(x,y-r*1.4);ctx.lineTo(x,y+r*1.4);ctx.stroke();
+      }
+      const u=(t+1)%6;
+      if(u<1){
+        const x=696-183*u,y=14+80*u;
+        for(let i=0;i<12;i++){
+          ctx.globalAlpha=Math.sin(u*Math.PI)*.83*(1-i/12);
+          ctx.lineWidth=2-i*.13;
+          ctx.beginPath();ctx.moveTo(x+i*5,y-i*2.19);ctx.lineTo(x+(i+1)*5,y-(i+1)*2.19);ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
   function draw(g,t,dt,cover) {
     const {p,dog,level}=g;
     // Keep the return jump visible to the right of the hearts.
     const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
     cam=cover?0:Math.max(0,Math.min(p.x-222-lookBack,g.finish-645));
+    if(g.nearScale)cam=g.nearScale.origin;
+    else if(g.stops){
+      // Keep both shores in frame after the close-up, then resume tracking.
+      for(const q of g.stops){
+        const dx=p.x-q.origin,at=level===5?151:107;
+        if(dx<at-300 || dx>840)continue;
+        const ease=Math.min(1,(dx-at+300)/300,(840-dx)/270);
+        cam+=(q.origin-cam)*ease;
+      }
+    }
     const entrance=cover?opening.entrance():1;
     // Scroll each landscape over its full painted width, including the last frame.
     const progress=cam/Math.max(1,g.finish-645);
     const offset=level===0?130:level===1?32:0;
-    if(level===4)amber.sky(ctx,cam,t);
+    if(g.question){
+      g.scenery.draw(ctx,g.question,t);
+      return;
+    }
+    if(g.scenery)g.scenery.sky(ctx,cam,t);
+    else if(level===4)amber.sky(ctx,cam,t);
     else if(level===3)ctx.drawImage(wool.bg,-progress*168,0,1012,390);
     else ctx.drawImage(bg,(cover ? 603+62*(1-entrance)**3 : offset+(bg.naturalWidth-850-offset)*progress),level*341+3,850,335,0,0,844,390);
+    if(level<5 && !cover)breezeInLandscape(level,t);
     if(cover) {
       platform({x:-30,w:940,y:344,type:'ground'});
       // Bring the painted title scene into focus in three depth planes.
@@ -451,7 +533,23 @@ const paint = (() => {
         ctx.fillStyle=shade;ctx.fillRect(edge-4,s.y,108,115);
       }
     }
-    if(level!==3)for(const s of g.platforms) if(s.x+s.w>cam-20 && s.x<cam+864) platform(s,g.spring===s?g.springTime:0);
+    if(level!==3)for(const s of g.platforms){
+      if(s.x+s.w<=cam-20||s.x>=cam+864||s.gate)continue;
+      platform(s,g.spring===s?g.springTime:0);
+    }
+    if(g.stops)for(const q of g.stops){
+      if(q.origin>cam+844 || q.origin+844<cam)continue;
+      ctx.save();ctx.translate(q.origin,0);
+      if(level===6)honey.crossing(ctx,q,g.nearScale===q);
+      else if(q.solved){
+        for(let x=610;x<760;x+=19){
+          ctx.fillStyle='#65351e';ctx.fillRect(x-1,294,21,17);
+          ctx.fillStyle='#efa442';ctx.fillRect(x,294,17,14);
+          ctx.fillStyle='#ffdc86';ctx.fillRect(x,294,17,4);
+        }
+      }
+      ctx.restore();
+    }
     if(level===1){
       for(let i=0;i<3;i++){
         ctx.fillStyle=['#7ddfedbb','#3582a6','#25527b'][i];
@@ -463,7 +561,8 @@ const paint = (() => {
     for(const s of g.stars) if(!s.taken && Math.abs(s.x-cam-422)<460 && !(s.spring && s.x-cam>726))
       item('star',s.x,s.y+25+Math.sin(t*3+s.x*.02)*4,60,51);
     for(const e of g.enemies) if(!e.dead && Math.abs(e.x-cam-422)<500){
-      if(level===3)wool.actor(ctx,e,t,g);
+      if(e.type==='wind'||e.type==='bee')breeze.draw(ctx,g,e,t);
+      else if(level===3)wool.actor(ctx,e,t,g);
       else enemy(e,t,p.x);
     }
     if(g.cuddling){ctx.restore();return}
@@ -532,7 +631,8 @@ const paint = (() => {
       ctx.drawImage(wool.bg,-80,0,1012,390);
       wool.land(ctx,{finish:1100,platforms:[{type:'wool',x:-40,y:floor,w:950}]},t,0);
     }else{
-      if(g.level===4)amber.sky(ctx,0,t);
+      if(g.scenery)g.scenery.sky(ctx,0,t);
+      else if(g.level===4)amber.sky(ctx,0,t);
       else ctx.drawImage(bg,[550,258,245][g.level],g.level*341+3,850,335,0,0,844,390);
       platform({type:g.level===2?'cloud':'ground',x:-40,y:floor,w:940});
     }
@@ -645,6 +745,7 @@ const paint = (() => {
   }
   images.push(dadArt.sheet);
   let decoded=0;
-  const ready=Promise.all(images.map(i=>i.decode().then(()=>opening.progress(++decoded/images.length))));
+  const assets=[...images.map(i=>i.decode()),wind.ready,honey.ready,breeze.ready];
+  const ready=Promise.all(assets.map(asset=>asset.then(()=>opening.progress(++decoded/assets.length))));
   return {draw,burst,story,retry,dogPortrait,ready};
 })();

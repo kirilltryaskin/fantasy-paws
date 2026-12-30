@@ -21,6 +21,53 @@
       enemies.push({ type, x, home: x, range, y: type === 'cloud' ? 130 : y,
         floor: y, dir: -1, action: "patrol", timer: 0, dead: false, stun: 0, warn: false, bolt: false, phase: 0 });
     };
+    if(level===5 || level===6){
+      const orchard=level===6;
+      game.scenery=orchard?honey:wind;
+      game.stops=[];
+      game.finish=16200;
+      let bank=-300;
+      const gap=(x,w)=>{
+        floor(bank,x-bank);
+        bank=x+w;
+      };
+      // Each stretch has its own approach, crossing and optional high stars.
+      const sets=orchard ? [
+        {logs:[590,1450,4360],gaps:[950,3710],foes:[1840,3470,4800],stop:2200},
+        {logs:[840,2020,3890],gaps:[490,1560,4530],foes:[1160,2400,4930],stop:2800},
+        {logs:[610,1180,3170,4350],gaps:[900,3640,4660],foes:[1530,3980,5010],stop:1940}
+      ] : [
+        {logs:[820,3890],gaps:[1330,4330],foes:[550,1870,3450],stop:2310},
+        {logs:[410,1810,3840],gaps:[820,1440,4720],foes:[1190,2190,4230],stop:2580},
+        {logs:[1050,3370,4040],gaps:[630,3090,4640],foes:[1450,3720,5050],stop:1840}
+      ];
+      sets.forEach(({logs,gaps,foes,stop},i)=>{
+        const base=5400*i, origin=base+stop;
+        const q=game.scenery.create(i,game.random);
+        Object.assign(q,{origin,solved:false,wait:0,errors:0,pick:null,hover:null,t:0});
+        game.stops.push(q);
+        for(const x of gaps.filter(x=>x<stop))gap(base+x,109+Math.floor(game.random()*30));
+        const edge=origin+(orchard?335:610);
+        gap(edge,orchard?405:150);
+        // Crossing surfaces are inactive until the puzzle animation finishes.
+        const plank=(x,w)=>platforms.push({x,w,y:294,type:'crossing',gate:q});
+        if(orchard){plank(origin+332.4,123.2);plank(origin+620.4,123.2)}
+        else plank(edge,150);
+        for(const x of gaps.filter(x=>x>stop))gap(base+x,120+i*12);
+        logs.forEach(x=>log(base+x));
+        foes.forEach((x,j)=>{
+          const special=orchard?'bee':'wind';
+          const type=(j===i || j===1)?special:(i+j)%2?'spike':'blob';
+          foe(type,base+x,36);
+        });
+        for(const x of [logs[0]+52,gaps.find(x=>x<stop)+62,stop+875,logs.at(-1)+52]){
+          const high=logs.includes(x-52);
+          stars.push({x:base+x,y:high?105:x===stop+875?203:135,taken:false});
+        }
+      });
+      floor(bank,game.finish+720-bank);
+      return;
+    }
     if (level === 4) {
       // The sheer approach needs Dad. The far side has steps for the way back.
       game.cliffs=[];
@@ -385,9 +432,53 @@
       this.respawnX = this.p.x;
     }
 
+    chooseItem(i){
+      const q=this.question||this.nearScale;
+      if(!q || !this.p.ground || q.pick!==null || !Number.isInteger(i) || i<0 || i>=q.options.length)return;
+      this.question=q;this.nearScale=null;
+      this.p.vx=0;q.pick=i;q.hover=null;q.t=0;
+      this.hint='';
+    }
+
+    puzzleStep(dt){
+      const q=this.question;
+      if(q.pick===null){
+        q.wait+=dt;
+        this.hint=q.wait>=6 || q.errors>=2?q.hint:'';
+        return;
+      }
+      const correct=q.options[q.pick]===q.answer;
+      const before=q.t;
+      q.t+=dt;
+      const contact=this.level===5?3.235:.5;
+      if(before<contact && q.t>=contact)this.events.push(correct?'stitch':'unravel');
+      if(correct && before<contact+1 && q.t>=contact+1)this.events.push('drizzle');
+      if(q.t<q.duration[q.pick])return;
+      if(!correct){
+        q.errors++;q.wait=0;q.pick=null;q.t=0;
+        return;
+      }
+      q.solved=true;
+      this.question=null;
+      this.events.push('tick');
+      this.hint='';this.idle=0;this.helpTime=0;
+      this.p.x=q.origin+(this.level===5?492:107);
+      this.dog.x=q.origin+(this.level===5?64:792);
+      this.dog.y=294;this.dog.leap=null;this.dog.dash=0;
+      this.respawnX=this.p.x;
+    }
+
     step(dt, keys = {}) {
       this.events.length = 0;
       if (this.status !== 'play' || !Number.isFinite(dt) || dt <= 0) return;
+      if(this.question){
+        const q=this.question;
+        if(this.level!==6 || q.pick!==null || !(keys.right||keys.left||keys.jump))
+          return this.puzzleStep(Math.min(.25,dt));
+        // A second deliberate move lets the player try the gap as it is.
+        this.question=null;
+        this.nearScale=q;
+      }
       if(this.canChoose && (keys.berry || keys.mint)){
         this.weave={loop:this.activeLoop,color:keys.mint?1:0,age:0};
         this.jumpBuffer=this.helpTime=this.idle=0;
@@ -412,6 +503,7 @@
     }
 
     tick(dt, direction) {
+      if(this.question)return;
       const p = this.p;
       p.landing=decay(p.landing||0,dt);
       const feetBeforeLift=p.y;
@@ -517,6 +609,7 @@
       if (p.x === prevX) p.vx = 0;
       for (const s of this.platforms) {
         if (feetBeforeLift > (s.prevY ?? s.y) || p.y < s.y || !onTop(p.x, s)) continue;
+        if(s.gate && !s.gate.solved)continue;
         if(s.type==='loop' && !s.knit)continue;
         p.y = s.y;
         p.vy = 0;
@@ -540,7 +633,27 @@
       if (p.ground && !grounded){p.landing=.15;this.events.push('land')}
       if (p.ground) p.stride += Math.abs(p.x-prevX);
       this.rest = p.ground && !this.controlsHeld && !this.dad?.rock ? this.rest + dt : 0;
-      if (p.y > 430) this.hurt(this.safe);
+      const gate=this.stops?.find(q=>!q.solved);
+      if(this.nearScale && p.x<this.nearScale.origin+35)this.nearScale=null;
+      if(gate && !this.nearScale && p.x>=gate.origin+(this.level===5?151:107)){
+        p.x=gate.origin+(this.level===5?151:107);
+        if(p.ground){
+          this.question=gate;
+          if(this.level===6){
+            this.dog.x=gate.origin+792;this.dog.y=294;this.dog.dash=0;this.dog.leap=null;
+          }
+          this.rest=0;p.vx=0;this.jumpBuffer=0;
+          this.hint='';this.dad=null;
+          return;
+        }
+      }
+      if (p.y > 430){
+        this.hurt(this.safe);
+        if(this.nearScale){
+          this.nearScale.errors++;
+          this.nearScale=null;
+        }
+      }
       if (this.status !== 'play') return;
 
       this.updateDog(dt);
@@ -676,8 +789,11 @@
 
     attack() {
       const {p, dog} = this;
-      const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' &&
+      const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' && (e.type!=='bee'||breeze.canReach(e)) &&
         Math.abs(e.x - p.x) <= 330);
+      if(!candidates.length && this.enemies.some(e=>e.type==='bee'&&!e.dead&&Math.abs(e.x-p.x)<=330)){
+        dog.refuse=.65;this.cooldown=.7;this.events.push('refuse');return;
+      }
       dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
       dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
       dog.leap = null;
@@ -760,7 +876,11 @@
 
     updateDog(dt) {
       const {p, dog} = this;
+      if(this.nearScale || this.level===6 && this.stops.some(q=>q.solved && p.x>=q.origin+80 && p.x<q.origin+730 && dog.x>=q.origin+740)){
+        dog.dir=-1;dog.vx=0;dog.ground=true;return;
+      }
       const prevX = dog.x, prevY = dog.y;
+      dog.refuse=decay(dog.refuse||0,dt);
       dog.scout = decay(dog.scout,dt);
       const followY = this.bankY(dog.x);
       if (dog.dash) {
@@ -771,7 +891,9 @@
           dog.endX = e.x;
           dog.endY = e.y;
           if (t >= .5) {
-            if(e.type==='cat'){
+            if(e.type==='wind'||e.type==='bee'){
+              breeze.paw(this,e);
+            }else if(e.type==='cat'){
               e.action='chase';
               e.wait=.16;
               e.timer=3.6;
@@ -1014,6 +1136,7 @@
 
     updateEnemy(e, dt, prevY) {
       const {p} = this;
+      if(e.type==='wind'||e.type==='bee')return breeze.step(this,e,dt);
       if (e.type === 'cloud') return this.storm(e,dt);
       if (e.type === 'pin') return this.pin(e,dt,prevY);
       if (e.type === 'cat') return this.cat(e,dt);
@@ -1089,6 +1212,7 @@
 
     tip(obstacle) {
       const x = this.p.x;
+      if(this.nearScale)return this.nearScale.hint;
       if(this.nearCliff())return this.dad?.rock?'Прыгни с ладоней!':'Позови папу!';
       if(this.level===3){
         if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190)){

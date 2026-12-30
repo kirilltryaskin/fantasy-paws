@@ -22,7 +22,7 @@ class MeadowFeedback {
     }
   }
 }
-const recordKeys=['meadowRecords','forestRecords','skyRecords','yarnRecords','amberRecords'];
+const recordKeys=['meadowRecords','forestRecords','skyRecords','yarnRecords','amberRecords','windRecords','honeyRecords'];
 function readRecords(storage,level=0){
   try{
     const old=level===0?Number(storage.meadowStars):0;
