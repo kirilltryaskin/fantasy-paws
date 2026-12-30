@@ -38,7 +38,7 @@ const sound = (() => {
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
       effects=context.createGain();
       effects.connect(context.destination);
-      for(const name of ['whistle','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
+      for(const name of ['hey','whistle','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
   }
@@ -169,7 +169,13 @@ const sound = (() => {
       case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
-      case 'dad':slide(480,740,.15,.058);slide(740,620,.13,.042,.12);break;
+      // hey.mp3 — Piper ru_RU-natasha-medium, pitch and tempo adjusted.
+      // SOVA TTS (http://dataset.sova.ai/SOVA-TTS/natasha), CC BY 4.0
+      // https://creativecommons.org/licenses/by/4.0/
+      case 'dad':
+        if(clips.hey)sample('hey',.48);
+        else {slide(480,740,.15,.058);slide(740,620,.13,.042,.12)}
+        break;
       case 'boost':rustle(1100,.18,.14);slide(180,980,.3,.085,0,'triangle');break;
       case 'bounce':slide(155,740,.21,.095,0,'triangle');slide(540,980,.12,.045,.12);break;
       case 'stun':slide(690,270,.14,.08);slide(435,300,.12,.05,.1);break;

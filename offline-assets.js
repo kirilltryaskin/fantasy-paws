@@ -65,6 +65,10 @@ self.offlineAssets = [
     "sha256-zKogMwnXh5bbQhgGVzq5HtRPWxVU1N8GuWJyKIpTLbg="
   ],
   [
+    "audio/hey.mp3",
+    "sha256-0Tky/QnWhG5BhwGnO8/Bg20z0n17XeBpp6OyJmpTECE="
+  ],
+  [
     "audio/intro.mp3",
     "sha256-7BULs3/vi7FAYSF1vkeCHgB9PKUKXtjxqDuCEmKkULI="
   ],
@@ -154,7 +158,7 @@ self.offlineAssets = [
   ],
   [
     "sound.js",
-    "sha256-GWcWm9c+8TLijpoOYQ6ZbPK0RIev/MxGQWRUfGZAI7Y="
+    "sha256-yynNPsmMtGqIKwuUZP3x5gIzDbabITZ7GzStFUl3M1k="
   ],
   [
     "story.js",
