@@ -4,7 +4,7 @@ const menu=$('#menu'), hud=$('#hud'), paw=$('[data-key=paw]');
 const portrait=matchMedia('(orientation:portrait)');
 let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
 try { storage=window.localStorage; } catch {}
-const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек'];
+const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек','Янтарные скалы'];
 const records=levels.map((_,i)=>readRecords(storage,i));
 const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
 const pressed=new Map(), taps=new Set();
@@ -26,7 +26,7 @@ for(const button of document.querySelectorAll('[data-key]')){
     if(mode!=='play')return;
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
-    pressed.set(e.pointerId,button.dataset.key);
+    if(button.dataset.key!=='dad')pressed.set(e.pointerId,button.dataset.key);
     taps.add(button.dataset.key);
     button.classList.add('down');
   };
@@ -35,6 +35,8 @@ for(const button of document.querySelectorAll('[data-key]')){
     if(![...pressed.values()].includes(button.dataset.key))button.classList.remove('down');
   };
 }
+const dadButton=$('[data-key=dad]');
+dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
 document.oncontextmenu=e=>e.preventDefault();
 const book=$('#book');
 const icons={
@@ -94,12 +96,18 @@ function choose(scores){
     button.setAttribute('aria-label',name);
     if(current)button.setAttribute('aria-current','step');
     let caption='<i class="gold"></i>'+ink(records[i].stars+' / 12');
-    if(locked)caption=ink(['','Пройди луг','Пройди лес','Пройди башню'][i]);
+    if(locked)caption=ink(['','Пройди луг','Пройди лес','Пройди башню','Пройди долину'][i]);
     else if(current)caption=icon('play')+ink('Ты здесь');
     button.innerHTML='<span class="view"><b>'+ink(i+1)+'</b>'+
       (locked?'<span class="padlock">'+icon('lock')+'</span>':'')+'</span>'+
       '<span class="placeName">'+ink(name)+'</span><span class="best">'+caption+'</span>';
     button.onclick=()=>scores?historyPage(()=>choose(true),i):start(i);
+    if(i===4){
+      const cover=document.createElement('canvas');
+      cover.width=360;cover.height=200;
+      amber.thumbnail(cover);
+      button.querySelector('.view').prepend(cover);
+    }
     $('.places').append(button);
   });
 }
@@ -114,13 +122,17 @@ function historyPage(back,index=game.level){
 const skip=$('#skip');
 skip.innerHTML=icon('play')+icon('play');
 let film=null, arrived=false;
+const retrySounds=[[.68,'wipe'],[1.18,'wipe'],[1.68,'wipe'],
+  [2.9,'run'],[3.09,'run'],[3.26,'run'],[3.43,'run'],[3.60,'run']];
 function scene(type,done){
   cancelAnimationFrame(anim);
   clearInput();
   menu.hidden=hud.hidden=$('#sound').hidden=true;
-  unlock();sound.setPlaying(true);
+  const retry=type==='retry';
+  unlock();sound.setPlaying(!retry);
   mode='story';skip.hidden=false;
-  film={type,done,t:0,world:new Game(3)};
+  film={type,done,t:0,world:retry?game:new Game(3),
+    duration:retry?4:yarnStory.length[type],sounds:retry?retrySounds:yarnStory.sounds[type]};
   last=performance.now();
 }
 function endScene(){
@@ -150,23 +162,24 @@ window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 portrait.addEventListener('change',clearInput);
 function finish(){
-  if(game.status==='won'){
-    const i=game.level;
-    records[i]=recordWin(records[i],game.count,elapsed);
-    try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
+  if(game.status==='lost'){
+    feedback.pulse(0);
+    return scene('retry',restart);
   }
-  if(game.status==='won' && game.level>=2)
+  const i=game.level;
+  records[i]=recordWin(records[i],game.count,elapsed);
+  try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
+  if(game.level===2 || game.level===3)
     return scene(game.level===2?'fall':'blanket',()=>result(true));
   result(true);
 }
 function result(animate){
-  const won=game.status==='won';
-  const more=won && game.level<levels.length-1;
+  const more=game.level<levels.length-1;
   const actions=[menuButton];
   if(more)actions.push(['Ещё раз','repeat',restart],['Далее','play',()=>start(game.level+1),true]);
   else actions.push(['Ещё раз','repeat',restart,true]);
   actions.push(['Мои рекорды','cup',()=>historyPage(()=>result(false))]);
-  page(won?'won':'lost',won?(more?'Ура!':'Победа!'):'Ещё раз?',
+  page('won',more?'Ура!':'Победа!',
     '<div class="slots" aria-hidden="true">'+'<i></i>'.repeat(12)+'</div>'+
     '<div class="totals"><span id="sum"></span><span class="time">'+icon('clock')+ink(clockText(elapsed))+'</span></div>',
     actions);
@@ -199,6 +212,7 @@ function updateHud(){
   }
   lettering($('#count'),game.count+' / 12');
   lettering($('#hint'),game.hint);
+  dadButton.classList.toggle('help',!!game.dadHint);
   paw.classList.toggle('wait',game.cooldown>0);
   lettering(paw.querySelector('span'),game.cooldown?String(Math.ceil(game.cooldown)):'');
 }
@@ -210,12 +224,13 @@ function frame(now){
   if(mode==='story'){
     if(document.hidden)return requestAnimationFrame(frame);
     const before=film.t;
-    film.t+=dt;
-    paint.story(film,game);
-    for(const [at,key] of yarnStory.sounds[film.type]){
+    film.t=Math.min(film.duration,film.t+dt);
+    if(film.type==='retry')paint.retry(game,film.t);
+    else paint.story(film,game);
+    for(const [at,key] of film.sounds){
       if(before<at && film.t>=at)effect(key);
     }
-    if(film.t>=yarnStory.length[film.type])endScene();
+    if(film.t>=film.duration)endScene();
     return requestAnimationFrame(frame);
   }
   if(mode==='play'){
@@ -241,7 +256,7 @@ function frame(now){
 window.addEventListener("hashchange",()=>location.reload());
 paint.ready.then(()=>{
   home();
-  const level=['#meadow','#forest','#sky','#yarn'].indexOf(location.hash);
+  const level=['#meadow','#forest','#sky','#yarn','#amber'].indexOf(location.hash);
   if(level>=0 && !canStart(records,level)){
     paint.draw(game,0,0,true);
     choose(false);

@@ -25,6 +25,33 @@
       for (const i of [-1, 0, 1]) stars.push({x: x + i * 70, y: y + 38 * Math.abs(i), taken: false});
     };
 
+    if (level === 4) {
+      // The sheer approach needs Dad. The far side has steps for the way back.
+      game.cliffs=[];
+      function cliff(x) {
+        floor(x,340,138,'rock');
+        game.cliffs.push(platforms.at(-1));
+        platforms.at(-1).climb=true;
+        floor(x+340,175,218,'rock');
+      }
+      floor(-300,1420);
+      cliff(1120);
+      floor(1635,595);
+      floor(2370,1380);
+      cliff(3750);
+      floor(4265,510);
+      floor(4930,880);
+      log(2730);
+      foe('blob',600,56);
+      foe('spike',1960,60);
+      foe('blob',3210,64);
+      foe('spike',5320,76);
+      for(const [x,y] of [[360,210],[650,125],[1200,66],[1520,146],
+        [2010,144],[2300,128],[2770,70],[3260,132],[3870,63],
+        [4180,143],[4850,127],[5420,196]])stars.push({x,y,taken:false});
+      game.finish=5580;
+      return;
+    }
     if (level === 3) {
       // The first two stitches teach the landing. Later bridges ask for the next
       // colour in a visible alternating row. Either colour can be on either side.
@@ -167,6 +194,8 @@
       this.lastJump = this.lastPaw = false;
       this.hint = '';
       this.misses = new Map();
+      this.dad=null;
+      this.lastDad=false;
       layout(this);
       // Gaps and solid obstacles both need a separate jump from the dog.
       const banks = this.banks = this.platforms.filter(s => !s.overpass && s.type !== 'log' && s.type !== 'mushroom');
@@ -174,6 +203,7 @@
       for (let i=1; i<banks.length; i++) {
         const x = banks[i-1].x + banks[i-1].w;
         if(banks[i].x>x)this.barriers.push({x, w:banks[i].x-x});
+        else if(this.cliffs && banks[i].y!==banks[i-1].y)this.barriers.push({x,w:0,step:true});
       }
       this.spring = null;
       this.springTime = 0;
@@ -186,6 +216,8 @@
       if (this.status !== 'play' || !Number.isFinite(dt) || dt <= 0) return;
       if (keys.jump && !this.lastJump) this.jumpBuffer = .14;
       if (keys.paw && !this.lastPaw && !this.cooldown && !this.unravel) this.attack();
+      if(keys.dad && !this.lastDad)this.callDad();
+      this.lastDad=!!keys.dad;
       this.lastJump = !!keys.jump;
       this.lastPaw = !!keys.paw;
       const direction = Number(!!keys.right) - Number(!!keys.left);
@@ -199,6 +231,7 @@
       p.landing=decay(p.landing||0,dt);
       const feetBeforeLift=p.y;
       this.time+=dt;
+      if(this.dad)this.updateDad(dt);
       if(this.unravel){
         const back=this.unravel;
         back.elapsed+=dt;
@@ -233,17 +266,39 @@
           Math.abs(s.x-p.x)<65 && p.y===294);
         p.lead=-(p.lead||1);
         p.landing=0;
-        p.vy = -JUMP;
+        // A shorter hop keeps her head in frame on the summit.
+        p.vy = this.safe.climb ? -220 : -JUMP;
+        const rock=this.nearCliff();
+        if(rock && this.dad?.action==='assist' && this.dad.rock===rock){
+          this.toHands={x:p.x,rock,t:0};
+          p.vy=-425;
+          p.dir=1;
+        }
         if (this.spring && p.y === this.spring.y && onTop(p.x,this.spring)) this.bounce(this.spring);
         else this.events.push('jump');
         p.ground = false;
       }
       this.jumpBuffer = decay(this.jumpBuffer, dt);
       this.recoil=decay(this.recoil,dt);
+      if(this.boostTo){
+        if(p.x>=this.boostTo || direction<0 || p.ground)this.boostTo=0;
+        else direction=1;
+      }
       if (direction && !this.recoil) p.dir = direction;
       const prevX = p.x, prevY = p.y;
       p.vx = this.recoil ? this.push * 240 : direction * SPEED;
       p.x = Math.max(50, p.x + p.vx * dt);
+      // Make room for Dad at a blocked wall as he approaches. Walking away
+      // still works, and the jump itself is free to reach his palms.
+      if(p.ground && this.dad?.rock){
+        const d=this.dad;
+        const u=d.action==='run'?Math.min(1,d.t/.42):1;
+        const stop=d.rock.x-12-118*u*u*(3-2*u);
+        if(p.x>stop){
+          p.x=Math.max(stop,prevX-SPEED*dt);
+          p.vx=(p.x-prevX)/dt;
+        }
+      }
       if(this.recoil) {
         // Never push Agnes off a bank during the brief loss of control.
         p.x=clamp(p.x,Math.min(prevX,this.safe.x+18),Math.max(prevX,this.safe.x+this.safe.w-18));
@@ -252,9 +307,24 @@
       p.y += p.vy * dt;
       const grounded = p.ground;
       p.ground = false;
-      // Both raised obstacles block running.
+      if(this.toHands){
+        const reach=this.toHands;
+        reach.t+=dt;
+        const u=Math.min(1,reach.t/.28);
+        p.x=reach.x+(this.dad.x-54-reach.x)*u;
+        if(u===1){
+          p.y=this.dad.y-76;
+          p.vy=-469;
+          this.boostTo=reach.rock.x+52;
+          this.toHands=null;
+          this.dad.action='boost';
+          this.dad.t=0;
+          this.events.push('boost');
+        }
+      }
+      // Never let an approach from below tunnel into the rock.
       for (const s of this.platforms) {
-        if ((s.type !== 'log' && s.type !== 'mushroom') || prevY <= s.y || p.y <= s.y) continue;
+        if ((s.type !== 'log' && s.type !== 'mushroom' && s.type !== 'rock') || prevY <= s.y || p.y <= s.y) continue;
         if (prevX <= s.x - 12) p.x = Math.min(p.x, s.x - 12);
         if (prevX >= s.x + s.w + 12) p.x = Math.max(p.x, s.x + s.w + 12);
       }
@@ -285,9 +355,13 @@
           this.respawnX = clamp(p.x, s.x + 75, s.x + s.w - 75);
         }
       }
+      if(!grounded && p.ground && !this.dad?.rock){
+        const rock=this.nearCliff();
+        if(rock)this.offerHelp(rock);
+      }
       if (p.ground && !grounded){p.landing=.15;this.events.push('land')}
       if (p.ground) p.stride += Math.abs(p.x-prevX);
-      this.rest = p.ground && !this.controlsHeld ? this.rest + dt : 0;
+      this.rest = p.ground && !this.controlsHeld && !this.dad?.rock ? this.rest + dt : 0;
       if (p.y > 430) this.hurt(this.safe);
       if (this.status !== 'play') return;
 
@@ -314,11 +388,75 @@
         this.events.push('won');
       }
       const task = this.helpFor;
-      if (this.helpTime && (task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.type==='loop'
+      if (this.helpTime && (task.climb ? this.nearCliff()!==task || !!this.dad?.rock : task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.type==='loop'
         ? task.knit || task.x-p.x>360 : task.home
         ? task.dead || task.stun || task.action==='chase' || p.x > task.x + 40
         : this.safe !== task)) this.helpTime = 0;
       this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
+    }
+
+    get dadHint(){
+      return !!(this.hint && this.nearCliff() && !this.dad?.rock);
+    }
+
+    nearCliff(){
+      return this.cliffs?.find(r=>this.p.x>=r.x-185 && this.p.x<r.x && this.safe.y===294);
+    }
+
+    callDad(){
+      const rock=this.nearCliff(), {p,dog,safe}=this;
+      if(this.dad && (!rock || this.dad.rock===rock))return;
+      const options=['wave','wink','thumb','kiss'];
+      if(dog.ground && dog.y===safe.y && Math.abs(dog.x-p.x)<145 && dog.x>=safe.x+64 && dog.x<safe.x+safe.w)
+        options.push('pet');
+      const choices=options.filter(key=>key!==this.lastGesture);
+      const gesture=rock?'assist':choices[Math.floor(this.random()*choices.length)];
+      const petDir=dog.x<110?-1:1;
+      const target=rock?rock.x-22:gesture==='pet'?dog.x-petDir*54:
+        clamp(p.x+130<safe.x+safe.w?p.x+96:p.x-96,safe.x+30,safe.x+safe.w-30);
+      const x=Math.max(safe.x+5,this.dad?.x??p.x-350);
+      this.dad={x,y:safe.y,action:'run',t:0,opacity:0,
+        dir:1,gesture,rock,target,petDir,surface:safe};
+      this.events.push('dad');
+      if(rock){
+        this.helpTime=this.idle=0;
+        this.hint='';
+        this.misses.delete(rock);
+      }
+    }
+
+    updateDad(dt){
+      const d=this.dad;
+      d.t+=dt;
+      d.y=d.surface.y;
+      d.opacity=Math.min(1,d.opacity+dt*9);
+      if(d.action==='run'){
+        if(d.leaving){
+          d.x-=540*dt;
+          d.opacity=clamp((d.x-d.surface.x)/50,0,1);
+          if(!d.opacity || d.x<this.p.x-670 || d.t>2.2)this.dad=null;
+          return;
+        }
+        const delta=d.target-d.x;
+        d.dir=Math.sign(delta)||1;
+        d.x+=clamp(delta,-620*dt,620*dt);
+        if(d.x!==d.target)return;
+        if(d.gesture==='pet' && (!this.dog.ground || Math.abs(d.x+d.petDir*54-this.dog.x)>18))
+          d.gesture=this.lastGesture==='wave'?'thumb':'wave';
+        d.action=d.gesture;
+        d.t=0;
+        d.dir=d.rock?-1:d.gesture==='pet'?d.petDir:Math.sign(this.p.x-d.x)||1;
+        if(!d.rock)this.lastGesture=d.gesture;
+      }
+      if(d.action==='pet' && (!this.dog.ground || Math.abs(d.x+d.petDir*54-this.dog.x)>25))d.t=1.8;
+      if(d.action==='boost' && d.t>=.5){d.action='assist';d.t=0}
+      if(d.rock ? this.safe===d.rock || this.p.x<d.rock.x-380 : d.t>=1.8){
+        d.rock=null;
+        d.leaving=true;
+        d.action='run';
+        d.dir=-1;
+        d.t=0;
+      }
     }
 
     stitch(s){
@@ -401,6 +539,11 @@
       // Vary the distance with the journey, not a timer that would drift at rest.
       const distance = 98 + 17 * Math.sin(p.stride / 116);
       if (dog.scout && p.dir !== dog.scoutDir) dog.scout = 0;
+      if(this.safe.type==='rock'){
+        const left=this.safe.x+40, right=this.safe.x+this.safe.w-40;
+        const behind=clamp(x-p.dir*distance,left,right);
+        return Math.abs(x-behind)>=70?behind:clamp(x+p.dir*distance,left,right);
+      }
       const onLog = this.barriers.some(b => b.type && onTop(x,b));
       const side = onLog ? Math.sign(dog.x-x) || -p.dir : dog.scout ? p.dir : -p.dir;
       const preferred = this.dogSpot(x + side * distance);
@@ -753,6 +896,7 @@
 
     tip(obstacle) {
       const x = this.p.x;
+      if(this.nearCliff())return this.dad?.rock?'Прыгни с ладоней!':'Позови папу!';
       if(this.level===3){
         if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190)){
           if(this.activeLoop.choices.length===1)return 'Прыгни в петельку!';

@@ -165,6 +165,8 @@ const sound = (() => {
       case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
+      case 'dad':slide(480,740,.15,.058);slide(740,620,.13,.042,.12);break;
+      case 'boost':rustle(1100,.18,.14);slide(180,980,.3,.085,0,'triangle');break;
       case 'bounce':slide(155,740,.21,.095,0,'triangle');slide(540,980,.12,.045,.12);break;
       case 'stun':slide(690,270,.14,.08);slide(435,300,.12,.05,.1);break;
       case 'land':rustle(890,.16,.29);slide(150,56,.115,.083);stepAt=now+.16;break;
@@ -193,6 +195,8 @@ const sound = (() => {
       case 'defeat':slide(380,75,.14,.115);slide(625,1150,.16,.07,.07);break;
       case 'won':slide(450,1650,.64,.09);slide(895,1990,.51,.045,.12);break;
       case 'lost':slide(335,69,.65,.085,0,'triangle');break;
+      case 'wipe':rustle(1100,.22,.13);break;
+      case 'run':sample('sneakers',.19,1.08,0,0,.14);break;
     }
   }
   return {unlock,effect,motion,

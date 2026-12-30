@@ -31,7 +31,11 @@ svg{display:block;fill:currentColor;pointer-events:none;width:55%}
 #pause,#sound{right:max(3%,var(--right));width:12cqh;height:12cqh}
 nav{position:absolute;left:max(3%,var(--left));right:max(3%,var(--right));bottom:max(4%,var(--bottom));display:flex;align-items:center;gap:2cqw}
 nav button{position:relative;width:max(48px,16.5cqh);aspect-ratio:1;border-radius:50%;border:2px solid #fffc;color:white;background:#21151266;box-shadow:0 1px 3px #24120970}
-[data-key=paw]{margin-left:auto;background:#00464399}
+[data-key=dad]{margin-left:auto;overflow:hidden;background:#ffedc5cf;width:max(46px,15cqh)}
+[data-key=dad] canvas{pointer-events:none}
+[data-key=dad].help{border-color:#ffe060;outline:3px solid #9c4218;animation:callDad 1s ease-in-out infinite alternate}
+@keyframes callDad{to{box-shadow:0 0 0 1.2cqh #ffe060aa}}
+[data-key=paw]{background:#00464399}
 [data-key=paw].wait>svg{opacity:.15}
 [data-key=paw] span{position:absolute;height:8cqh}
 [data-key=jump]{background:#a12818aa;width:max(54px,18.5cqh)}
@@ -75,12 +79,13 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #menu.choose #book{width:min(94cqw,196cqh);padding:13cqh 5cqh 4cqh}
 .choose .banner{width:62%;left:19%}
-.places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.5cqh}
+.places{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2.5cqh}
 .places button{overflow:hidden;background:#fffbdf;border:.7cqh solid #713a1c;border-radius:4cqh;box-shadow:0 1cqh #9c542b;width:100%}
 .view{display:block;width:100%;height:25cqh;background:url(art/scenes.png) 100% 0 / auto 306%;position:relative}
 .places button:nth-child(2) .view{background-position:34% 50%}
 .places button:nth-child(3) .view{background-position:0 100%}
 .places button:nth-child(3) .view:after{content:'';position:absolute;bottom:0;right:2%;width:24cqh;height:21cqh;background:url(art/items.png) 96% 95% / 311% auto}
+.view canvas{object-fit:cover}
 .view b{position:absolute;left:1.6cqh;top:1.6cqh;display:block;width:8cqh;height:8cqh;background:#fff0cb;border:.55cqh solid #66341b;border-radius:50%;padding:1cqh}
 .placeName{height:6cqh;width:93%;margin:2cqh 0 1cqh}
 .best{display:flex;align-items:center;color:#155d51;gap:1cqh;margin-bottom:1.5cqh}
