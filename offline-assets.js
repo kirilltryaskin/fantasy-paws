@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-HDj06RxSlK+rxG6PCjh4KP+KYqNg8D+m4TcGzzCj8us="
+    "sha256-HJWdPqs/MVl+iVyRtiyMV32+Od2MgHr3VtInEjF4uCs="
   ],
   [
     "art/breeze.png",
@@ -15,6 +15,14 @@ self.offlineAssets = [
   [
     "art/dad.png",
     "sha256-+XNWpr95BGcVOnUkim28anYCJFCEdvNiP7LBpkr2LhQ="
+  ],
+  [
+    "art/icon-192.png",
+    "sha256-leKhSWbmVN8md5Yd+YuZwARtcuki+yd1/G/uw4FciKs="
+  ],
+  [
+    "art/icon-512.png",
+    "sha256-FVS8jqQnFdS/UPzUUnoOPAPklqE1CurBX7lgYZYYkJc="
   ],
   [
     "art/items.png",
@@ -114,7 +122,7 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-AVcNZxxFVMtTTUVwZFnn1jyGeNheqTXKpKkqpDfKHdY="
+    "sha256-lT7c/n7JSLnM+35MIjUMa18ZY5NeEWdxvZnCE0ZDZmM="
   ],
   [
     "honey.js",
@@ -122,11 +130,15 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-nGLC80tE3B6LDgggkQtZUuugUmEe8GH87MGJsH8N880="
+    "sha256-G2T/tzMYq1Vu2MWaKkbkh6xGDCq28VBxRy6n1g8l82Q="
   ],
   [
     "lettering.js",
     "sha256-DEp0E8VFpMxTQ+ZRjAjQ/YjVRL3iBZPnvOCUcWNNtBo="
+  ],
+  [
+    "manifest.webmanifest",
+    "sha256-8UebZJU4ceQHhd+PesexU2MDXEF7rryvlsy2HQb8lk8="
   ],
   [
     "opening.js",
@@ -134,7 +146,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-wjzACEVnKXDnxid6lzhyPQUsJXPUSiJIO6jeQI8tK4w="
+    "sha256-M4Oh1NAPGpPQ/xrB6TQjf+cFldfGcUmX663DtnIbFZE="
   ],
   [
     "sound.js",

@@ -50,6 +50,20 @@ hud.addEventListener('pointerup',e=>{
 for(const event of ['pointercancel','lostpointercapture'])hud.addEventListener(event,e=>{
   if(gesture?.id===e.pointerId)releaseItem();
 });
+// A real tap unlocks fullscreen. Let the button start audio first and respect manual exit.
+document.addEventListener('click',async function enterGameScreen(event){
+  if(!event.isTrusted)return;
+  document.removeEventListener('click',enterGameScreen);
+  if(document.fullscreenElement || document.webkitFullscreenElement ||
+     matchMedia('(display-mode: fullscreen)').matches || navigator.standalone)return;
+  const root=document.documentElement;
+  try{
+    if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+    else root.webkitRequestFullscreen?.();
+  }catch{
+    // Restricted browsers keep the existing rotated playfield and touch controls.
+  }
+});
 function clearInput(){
   releaseItem();
   pressed.clear();taps.clear();

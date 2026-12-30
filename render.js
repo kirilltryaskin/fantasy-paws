@@ -211,6 +211,8 @@ const paint = (() => {
         c.drawImage(items,sx+u,sy+sh*.5,step,sh*.5,j,y+52,1,tile.height-y-50);
       }
     }
+    ctx.fillStyle='#65381e';
+    ctx.fillRect(left,top+180,width,190);
     ctx.drawImage(tiles[i],left,top,width,tiles[i].height/2);
   }
   function platform(s, springTime=0,g) {
@@ -560,6 +562,17 @@ const paint = (() => {
         ctx.fillStyle=shade;ctx.fillRect(edge-4,s.y,108,115);ctx.restore();
       }
     }
+    // The horizontal river is behind both banks. Only gaps reveal the waves.
+    if(level===1){
+      ctx.save();ctx.translate(0,elevation(cam+281));
+      for(let i=0;i<3;i++){
+        ctx.fillStyle=['#7ddfedbb','#3582a6','#25527b'][i];
+        ctx.beginPath();
+        for(let x=0;x<=850;x+=5) ctx.lineTo(x+cam,363+i*11+Math.sin((x+cam)/17+t*3+i)*3);
+        ctx.lineTo(cam+850,390);ctx.lineTo(cam,390);ctx.fill();
+      }
+      ctx.restore();
+    }
     if(level!==3)for(const s of g.platforms){
       if(s.x+s.w<=cam-20||s.x>=cam+864||s.gate)continue;
       ctx.save();
@@ -580,16 +593,6 @@ const paint = (() => {
       ctx.save();ctx.translate(q.origin,elevation(q.origin));
       if(level===6)honey.crossing(ctx,q);
       else wind.crossing(ctx,q,t,carry===q,blend);
-      ctx.restore();
-    }
-    if(level===1){
-      ctx.save();ctx.translate(0,elevation(cam+281));
-      for(let i=0;i<3;i++){
-        ctx.fillStyle=['#7ddfedbb','#3582a6','#25527b'][i];
-        ctx.beginPath();
-        for(let x=0;x<=850;x+=5) ctx.lineTo(x+cam,363+i*11+Math.sin((x+cam)/17+t*3+i)*3);
-        ctx.lineTo(cam+850,390);ctx.lineTo(cam,390);ctx.fill();
-      }
       ctx.restore();
     }
     for(const s of g.stars) if(!s.taken && Math.abs(s.x-cam-422)<460 && !(s.spring && s.x-cam>726))
@@ -620,7 +623,8 @@ const paint = (() => {
     ctx.save();
     ctx.translate(0,2+elevation(dog.x));
     if(carry){
-      drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
+      if(dog.chasing){if(!dog.away)drawDog(dog)}
+      else drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
       if(carry.t>1 && carry.options[carry.pick]===carry.answer)ctx.translate(492-151,0);
     }else if(dog.away){
       // Klyukva is still barking outside the frame.

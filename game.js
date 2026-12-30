@@ -457,15 +457,19 @@
   // jump, a stomp and a landing use the same local units on either grade.
   function terrain(g){
     if(g.level===2||g.level===3)return [];
-    const spans=g.level===4
+    // Forest streams stay level from bank to bank, including the mushrooms.
+    const spans=g.level===1
+      ? g.platforms.filter(s=>s.type==='ground' && s.w>=800)
+        .map(s=>[Math.max(70,s.x+55),s.x+s.w-55])
+      : g.level===4
       ? [[70,840],[1750,3430],[4360,5600],[6920,8060],[8980,10010],[10840,11650],[13890,14580],[15630,16650]]
       : g.stops
       ? g.stops.flatMap(({origin},i)=>[[i*5400+70,origin-120],[origin+980,(i+1)*5400-230]])
       : Array.from({length:Math.floor(g.finish/2650)},(_,i)=>[i*2650+70,i*2650+2340]);
     let dir=g.random()<.5?-1:1,base=0;
     return spans.map(([a,b],i)=>{
-      const x=a+Math.round(g.random()*(i?130:45));
-      const end=b-Math.round(g.random()*(b-a)*.16);
+      const x=a+Math.round(g.random()*(i && g.level!==1?130:45));
+      const end=b-Math.round(g.random()*(b-a)*(g.level===1?.08:.16));
       const change=dir*(end-x)*(.105+g.random()*.045);
       const ramp={x,end,base,change};
       base+=change;
@@ -549,7 +553,7 @@
       this.hint='';this.idle=0;this.helpTime=0;
       if(this.level===5){
         this.p.x=q.origin+492;
-        Object.assign(this.dog,{x:q.origin+64,y:294,dir:1,leap:null,dash:0,vx:0,ground:true});
+        if(!this.dog.chasing)Object.assign(this.dog,{x:q.origin+64,y:294,dir:1,leap:null,dash:0,vx:0,ground:true});
       }
       this.respawnX=this.p.x;
     }
@@ -917,14 +921,14 @@
       dog.endY = dog.target?.y ?? this.bankY(dog.endX);
       if(dog.target?.type==='cat'){
         const cat=dog.target;
-        dog.chasing={cat,t:0,dir:dog.attackDir,start:cat.x,floor:cat.floor};
+        dog.chasing={cat,t:0,duration:10+10*this.random(),dir:dog.attackDir,start:cat.x,floor:cat.floor};
         cat.action='chase';cat.bound=null;cat.wait=0;
         dog.target=null;dog.idle=dog.dash=0;
         this.events.push('meow');
       }else{
         dog.dash=.72;
       }
-      this.cooldown=15;
+      this.cooldown=Math.max(15,dog.chasing?.duration??0);
       this.events.push('paw');
     }
 
@@ -1036,6 +1040,23 @@
       actor.stride=(actor.stride||0)+Math.abs(dx);
       actor.ground=true;
       actor.y=this.bankY(x);
+      // Adjacent unfinished stitches form one gap, without a landing in the middle.
+      if(this.loops){
+        for(const [i,s] of this.loops.entries()){
+          if(s.knit || x<s.x-38)continue;
+          let last=s;
+          for(let j=i+1;j<this.loops.length;j++){
+            const next=this.loops[j];
+            if(next.knit || next.x!==last.x+last.w)break;
+            last=next;
+          }
+          if(x>last.x+last.w+38)continue;
+          const u=(x-s.x+38)/(last.x+last.w-s.x+76);
+          actor.y=s.y-4*u*(1-u)*92;
+          actor.ground=false;
+          return;
+        }
+      }
       for(const b of this.barriers){
         const left=b.x-38, right=b.x+b.w+38;
         if(x<=left||x>=right)continue;
@@ -1063,7 +1084,8 @@
       }
       if(prev<.76 && c.t>=.76)this.events.push('chaseBark');
       if(prev<2.36 && c.t>=2.36)this.events.push('farBark');
-      if(prev<3.65 && c.t>=3.65)this.events.push('backBark');
+      const returnAt=c.duration-1.35;
+      if(prev<returnAt && c.t>=returnAt)this.events.push('backBark');
       if(c.t<.36){
         const u=c.t/.36;
         d.x=d.startX+(c.start-d.startX)*u;
@@ -1072,12 +1094,12 @@
       }else if(c.t<duration+.36){
         const u=(c.t-.36)/duration;
         this.chaseStride(d,c.start+(edge-c.start)*u);
-      }else if(c.t<3.65){
+      }else if(c.t<returnAt){
         d.away=true;d.ground=false;d.vx=d.vy=0;
         return;
       }else{
         d.away=false;
-        const u=Math.min(1,(c.t-3.65)/1.35);
+        const u=Math.min(1,(c.t-returnAt)/1.35);
         const home=this.dogSpot(this.p.x+dir*94);
         this.chaseStride(d,home+(edge-home)*(1-u)**2);
         if(u===1){
