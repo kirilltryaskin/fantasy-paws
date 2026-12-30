@@ -601,7 +601,11 @@
 
     pin(e,dt,prevY){
       const p=this.p;
+      const previous=e.timer;
       e.timer=decay(e.timer,dt);
+      // Preserve the recorded gap between the intake and the sneeze.
+      if(e.action==='sniff' && e.timer<=.43 && previous>.43 && Math.abs(e.x-p.x)<430)
+        this.events.push('inhale');
       const close=Math.abs(p.x-e.x)<43 && p.y>e.floor-60 && p.y<=e.floor+15;
       if(!e.timer){
         if(e.action==='idle'){

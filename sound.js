@@ -157,7 +157,10 @@ const sound = (() => {
       case 'puppy':sample('puppy',.33);break;
       case 'stitch':sample('needles',.27,1.25,0,0,.24);slide(420,930,.12,.064);break;
       case 'unravel':sample('roll',.34,1.32);slide(360,145,.31,.069);break;
-      case 'sneeze':sample('sneeze',.5);break;
+      // The clip contains two separate sounds. Trigger the burst on the
+      // same frame as the retracting pins, including an early bark.
+      case 'inhale':sample('sneeze',.38,1,0,.035,.205);break;
+      case 'sneeze':sample('sneeze',.5,1,0,.465);break;
       case 'refuse':sample('bark',.23,1.2,0,0,.25);break;
       case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;

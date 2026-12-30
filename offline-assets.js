@@ -90,7 +90,7 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-1MSsJ5seQNqT+xbpLZaHWJB4nSkixuzVlwpZk0pjaV0="
+    "sha256-LAWHjiw5ODrzeY70oigD8Pt8y/a5Pa/J7cjdMQb/nQM="
   ],
   [
     "index.html",
@@ -106,7 +106,7 @@ self.offlineAssets = [
   ],
   [
     "sound.js",
-    "sha256-UuLcxysOkR4rz52HUHSITEZM50Np9SOfS+U5b7rSgdw="
+    "sha256-KxIX7HzLtqOBxkaCGf12NWyGRzqXhFTUDR1b3pYwGF4="
   ],
   [
     "story.js",
