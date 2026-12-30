@@ -1,0 +1,583 @@
+'use strict';
+
+(() => {
+  // Feet and platform tops share world coordinates. Jump range ≈ 227 px at full speed.
+  const SPEED = 252, GRAVITY = 1100, JUMP = 500, STEP = 1 / 120;
+  const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
+  const decay = (n, dt) => Math.max(0, n - dt);
+  const onTop = (x, s) => x >= s.x - 12 && x <= s.x + s.w + 12;
+
+  function layout(game) {
+    const { platforms, enemies, stars, level } = game;
+    const floor = (x, w, y = 294, type = level === 2 ? 'cloud' : 'ground') =>
+      platforms.push({ x, w, y, type });
+    const cap = x => floor(x,168,260,'cap');
+    const lift = (x,y) => {
+      floor(x,190,y);
+      platforms.at(-1).base=y;
+    };
+    const log = x => floor(x, 104, 248, 'log');
+    const foe = (type, x, range = 60, y = 294) => {
+      enemies.push({ type, x, home: x, range, y: type === 'cloud' ? 130 : y,
+        floor: y, dir: -1, action: "patrol", timer: 0, dead: false, stun: 0, warn: false, bolt: false, phase: 0 });
+    };
+    const arc = (x, y = 132) => {
+      for (const i of [-1, 0, 1]) stars.push({x: x + i * 70, y: y + 38 * Math.abs(i), taken: false});
+    };
+
+    if (level === 1) {
+      // Learn the spring crossing before chaining two caps over the river.
+      floor(-300,1060);
+      cap(860);
+      floor(1130,1150);
+      cap(2400);
+      floor(2680,1110);
+      cap(3900);
+      cap(4170);
+      floor(4450,1290);
+      log(1810);
+      log(3150);
+      foe('blob',480,40);
+      foe('spike',1470,42);
+      foe('blob',2110,40);
+      foe('spike',2910,38);
+      foe('blob',3530,44);
+      foe('spike',4760,48);
+      foe('blob',5240,40);
+      arc(800);
+      stars.push({x:1010,y:62},{x:1850,y:130},{x:1970,y:43,launch:1862},
+        {x:2330,y:125},{x:2540,y:62},{x:3202,y:122},
+        {x:3840,y:132},{x:4040,y:80},{x:4290,y:78});
+      game.finish=5440;
+      return;
+    }
+    if (level === 2) {
+      floor(-300,950);
+      lift(770,265);
+      floor(1090,930);
+      floor(2150,200,252);
+      lift(2480,271);
+      floor(2800,1060);
+      lift(3990,260);
+      floor(4310,190,242);
+      lift(4630,270);
+      floor(4950,1250);
+      foe('blob',426,35);
+      foe('cloud',1390);
+      foe('spike',1780,44);
+      foe('cloud',3100);
+      foe('blob',3550,52);
+      foe('cloud',5250);
+      foe('spike',5540,42);
+      foe('cloud',5810);
+      arc(690,135);
+      stars.push({x:997,y:110},{x:2070,y:126},{x:2390,y:93},{x:2700,y:110},
+        {x:3910,y:120},{x:4220,y:100},{x:4550,y:100},{x:4860,y:105},{x:5550,y:144});
+      game.finish=6000;
+      return;
+    }
+      floor(-300, 2040);
+      floor(1840, 1370);
+      floor(3310, 1530);
+      floor(4020, 116, 230, "mushroom");
+      log(466);
+      log(1370);
+      log(2640);
+      foe('blob', 970);
+      foe('blob', 2210, 100);
+      foe('blob', 3000);
+      foe('spike', 3680, 48);
+      arc(518);
+      // A ground jump reaches y≈60. Launch from a log to reach y=43.
+      stars.push({x:1350,y:169}, {x:1422,y:122}, {x:1536,y:43,launch:1422},
+                 {x:2578,y:43,launch:2692}, {x:2692,y:122}, {x:2762,y:169});
+      stars.push({x:3190,y:170}, {x:3260,y:132}, {x:4180,y:43,spring:true});
+      game.finish = 4540;
+
+  }
+
+  class Game {
+    constructor(level=0, random=Math.random) {
+      this.random=random;
+      this.level = level;
+      this.time = 0;
+      this.p = {x: 174, y: 294, vx: 0, vy: 0, dir: 1, ground: true, stride: 0};
+      this.dog = {...this.p, x: 76, dash: 0, idle: 0, leap: null, scout: 0};
+      this.rest = 0;
+      this.recoil = 0;
+      this.platforms = [];
+      this.enemies = [];
+      this.stars = [];
+      this.events = [];
+      this.status = 'play';
+      this.hp = 3;
+      this.count = this.invuln = this.cooldown = 0;
+      this.jumpBuffer = this.coyote = this.idle = this.helpTime = 0;
+      this.lastJump = this.lastPaw = false;
+      this.hint = '';
+      this.misses = new Map();
+      layout(this);
+      // Gaps and solid obstacles both need a separate jump from the dog.
+      const banks = this.banks = this.platforms.filter(s => s.type !== 'log' && s.type !== 'mushroom');
+      this.barriers = this.platforms.filter(s => s.type === 'log' || s.type === 'mushroom');
+      for (let i=1; i<banks.length; i++) {
+        const x = banks[i-1].x + banks[i-1].w;
+        this.barriers.push({x, w:banks[i].x-x});
+      }
+      this.spring = null;
+      this.springTime = 0;
+      this.safe = this.platforms[0];
+      this.respawnX = this.p.x;
+    }
+
+    step(dt, keys = {}) {
+      this.events.length = 0;
+      if (this.status !== 'play' || !Number.isFinite(dt) || dt <= 0) return;
+      if (keys.jump && !this.lastJump) this.jumpBuffer = .14;
+      if (keys.paw && !this.lastPaw && !this.cooldown) this.attack();
+      this.lastJump = !!keys.jump;
+      this.lastPaw = !!keys.paw;
+      const direction = Number(!!keys.right) - Number(!!keys.left);
+      this.controlsHeld = !!(keys.left || keys.right || keys.jump || keys.paw);
+      const n = Math.ceil(Math.min(dt, .25) / STEP);
+      for (let i = 0; i < n && this.status === 'play'; i++) this.tick(Math.min(dt, .25) / n, direction);
+    }
+
+    tick(dt, direction) {
+      const p = this.p;
+      const feetBeforeLift=p.y;
+      this.time+=dt;
+      for (const b of this.banks) {
+        if (!b.base) continue;
+        b.prevY=b.y;
+        const y=b.base+22*Math.sin(this.time*1.95+b.x);
+        if (p.ground && this.safe===b) p.y=y;
+        b.y=y;
+      }
+      this.springTime = decay(this.springTime,dt);
+      this.invuln = decay(this.invuln, dt);
+      this.cooldown = decay(this.cooldown, dt);
+      this.helpTime = decay(this.helpTime, dt);
+      this.coyote = p.ground ? .115 : decay(this.coyote, dt);
+      if (this.jumpBuffer && this.coyote) {
+        this.jumpBuffer = this.coyote = 0;
+        this.attempt = this.stars.find(s => s.launch && !s.taken &&
+          Math.abs(s.x-p.x)<65 && p.y===294);
+        p.vy = -JUMP;
+        if (this.spring && p.y === this.spring.y && onTop(p.x,this.spring)) this.bounce(this.spring);
+        else this.events.push('jump');
+        p.ground = false;
+      }
+      this.jumpBuffer = decay(this.jumpBuffer, dt);
+      this.recoil=decay(this.recoil,dt);
+      if (direction && !this.recoil) p.dir = direction;
+      const prevX = p.x, prevY = p.y;
+      p.vx = this.recoil ? this.push * 240 : direction * SPEED;
+      p.x = Math.max(50, p.x + p.vx * dt);
+      if(this.recoil) {
+        // Never push Agnes off a bank during the brief loss of control.
+        p.x=clamp(p.x,Math.min(prevX,this.safe.x+18),Math.max(prevX,this.safe.x+this.safe.w-18));
+      }
+      p.vy += GRAVITY * dt;
+      p.y += p.vy * dt;
+      const grounded = p.ground;
+      p.ground = false;
+      // Both raised obstacles block running.
+      for (const s of this.platforms) {
+        if ((s.type !== 'log' && s.type !== 'mushroom') || prevY <= s.y || p.y <= s.y) continue;
+        if (prevX <= s.x - 12) p.x = Math.min(p.x, s.x - 12);
+        if (prevX >= s.x + s.w + 12) p.x = Math.max(p.x, s.x + s.w + 12);
+      }
+      if (p.x === prevX) p.vx = 0;
+      for (const s of this.platforms) {
+        if (feetBeforeLift > (s.prevY ?? s.y) || p.y < s.y || !onTop(p.x, s)) continue;
+        p.y = s.y;
+        p.vy = 0;
+        p.ground = true;
+        if (s.type==='cap' || s.type==='mushroom') {
+          if (!grounded && this.spring!==s) this.bounce(s);
+        } else this.spring=null;
+        if (s.type !== 'log' && s.type !== 'mushroom') {
+          this.safe = s;
+          this.respawnX = clamp(p.x, s.x + 75, s.x + s.w - 75);
+        }
+      }
+      if (p.ground && !grounded) this.events.push('land');
+      this.idle = p.ground && p.x === prevX ? this.idle + dt : 0;
+      if (p.ground) p.stride += Math.abs(p.x-prevX);
+      this.rest = p.ground && !this.controlsHeld ? this.rest + dt : 0;
+      if (p.y > 430) this.hurt(this.safe);
+      if (this.status !== 'play') return;
+
+      this.updateDog(dt);
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        this.updateEnemy(e, dt, prevY);
+        if (this.status !== 'play') return;
+      }
+      for (const s of this.stars) {
+        if (s.taken || Math.abs(s.x - p.x) > 40 || s.y < p.y - 122 || s.y > p.y + 16) continue;
+        s.taken = true;
+        this.count++;
+        this.events.push('star');
+      }
+      if (this.attempt && p.ground) {
+        const star=this.attempt;
+        this.attempt=null;
+        if(!star.taken && Math.abs(star.x-p.x)<85) this.offerHelp(star);
+      }
+      if (p.x >= this.finish && p.ground) {
+        this.status = 'won';
+        this.events.push('won');
+      }
+      const task = this.helpFor;
+      if (this.helpTime && (task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.home
+        ? task.dead || task.stun || p.x > task.x + 40
+        : this.safe !== task)) this.helpTime = 0;
+      this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
+    }
+
+    bounce(s) {
+      this.spring = s;
+      this.springTime = .32;
+      this.p.vy = s.type==='cap' ? -518 : -432; // Keep the entire character on screen from the raised cap.
+      this.p.ground = false;
+      this.jumpBuffer = this.coyote = 0;
+      this.events.push('bounce');
+    }
+
+    attack() {
+      const {p, dog} = this;
+      const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' &&
+        Math.abs(e.x - p.x) <= 330);
+      dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
+      dog.leap = null;
+      dog.scout = 0;
+      dog.startX = dog.x;
+      dog.startY = dog.y;
+      dog.endX = dog.target?.x ?? this.dogSpot(p.x + p.dir * 170);
+      dog.landing = null;
+      dog.endY = dog.target?.y ?? this.bankY(dog.endX);
+      dog.dash = .72;
+      this.cooldown = 3;
+      this.events.push('paw');
+    }
+
+    bankY(x) {
+      return this.banks.find(b=>onTop(x,b))?.y ?? this.safe.y;
+    }
+
+    dogSpot(x) {
+      // Keep all four paws on grass, even when both preferred spots are blocked.
+      const b = this.barriers.find(b => x > b.x-39 && x < b.x+b.w+39);
+      if (!b) return Math.max(42,x);
+      return x < b.x+b.w/2 ? b.x-39 : b.x+b.w+39;
+    }
+
+    dogDestination(x = this.p.x) {
+      const {p, dog} = this;
+      // Vary the distance with the journey, not a timer that would drift at rest.
+      const distance = 98 + 17 * Math.sin(p.stride / 116);
+      if (dog.scout && p.dir !== dog.scoutDir) dog.scout = 0;
+      const onLog = this.barriers.some(b => b.type && onTop(x,b));
+      const side = onLog ? Math.sign(dog.x-x) || -p.dir : dog.scout ? p.dir : -p.dir;
+      const preferred = this.dogSpot(x + side * distance);
+      if (Math.abs(preferred-x) >= 76 && Math.abs(preferred-x) < 150) return preferred;
+      const other = this.dogSpot(x - side * distance);
+      return Math.abs(other-x) >= 76 ? other : preferred;
+    }
+
+    followDog(dt, goal) {
+      const {dog, p} = this;
+      const delta = goal - dog.x;
+      // Accelerate into a run and decelerate beside the player.
+      const desired = clamp(delta * 6 + p.vx, -375, 375);
+      dog.vx += clamp(desired - dog.vx, -1850*dt, 1850*dt);
+      if (!p.vx && Math.abs(delta)<1 && Math.abs(dog.vx)<8) dog.vx=0;
+      const next = dog.x + dog.vx*dt;
+      for (const b of this.barriers) {
+        const left=b.x-39, right=b.x+b.w+39;
+        if (next<=left || next>=right) continue;
+        const dir=dog.x<=left ? 1 : -1;
+        dog.x = dir===1 ? left : right;
+        const far = dir===1 ? b.x+b.w : b.x;
+        // Wait on this side if Agnes is still on the log or turned back.
+        if ((p.x-far)*dir < (p.vx*dir>0 ? -30 : 0)) return;
+        dog.leap={from:dog.x,to:far+dir*45,elapsed:0};
+        return;
+      }
+      dog.x=Math.max(42,next);
+    }
+
+    updateDog(dt) {
+      const {p, dog} = this;
+      const prevX = dog.x, prevY = dog.y;
+      dog.scout = decay(dog.scout,dt);
+      const followY = this.bankY(dog.x);
+      if (dog.dash) {
+        dog.dash = decay(dog.dash, dt);
+        const t = 1 - dog.dash / .72;
+        const e = dog.target;
+        if (e && !e.dead) {
+          dog.endX = e.x;
+          dog.endY = e.y;
+          if (t >= .5) {
+            if (e.type === 'spike') {
+              e.stun = 2.4;
+              e.action='patrol';
+              e.timer=0;
+              this.events.push('stun');
+            } else {
+              this.defeat(e);
+              // After a successful charge, briefly lead on clear grass.
+              const scoutX = p.x + p.dir * 240;
+              const clearRun = !this.barriers.some(b => b.x < Math.max(p.x, scoutX) &&
+                b.x+b.w > Math.min(p.x, scoutX));
+              if (clearRun && scoutX > 42 && dog.attackDir===p.dir) {
+                dog.scout = 1.05;
+                dog.scoutDir = p.dir;
+              }
+            }
+            dog.target = null;
+          }
+        }
+        // Commit to one landing spot when turning around. A player reversal
+        // during the return must not move that spot across an obstacle.
+        if (t >= .5 && dog.landing === null) {
+          dog.landing = this.dogDestination(p.x+p.vx*.36);
+        }
+        const followX = dog.landing ?? dog.endX;
+        const u = Math.min(1, t * 2), v = Math.max(0, t * 2 - 1);
+        dog.x = dog.startX + u * (dog.endX - dog.startX) + v * (followX - dog.endX);
+        dog.y = dog.startY + u * (dog.endY - dog.startY) + v * (this.bankY(followX) - dog.endY)
+          - 75 * Math.abs(Math.sin(t * Math.PI * 2));
+      } else {
+        if (!dog.leap) this.followDog(dt,this.dogDestination());
+        if (dog.leap) {
+          const hop=dog.leap;
+          hop.elapsed+=dt;
+          const t=Math.min(1,hop.elapsed/.66);
+          dog.x=hop.from+(hop.to-hop.from)*t;
+          dog.y=this.bankY(hop.from)*(1-t)+this.bankY(hop.to)*t-4*86*t*(1-t);
+          if(t===1) dog.leap=null;
+        } else dog.y=this.bankY(dog.x);
+      }
+      dog.vx = (dog.x - prevX) / dt;
+      if (!dog.ground && prevY !== followY && dog.y === followY) dog.vx = 0;
+      dog.vy = (dog.y - prevY) / dt;
+      dog.ground = !dog.dash && !dog.leap;
+      dog.dir = dog.dash>.25 && dog.dash<.47 ? dog.attackDir :
+        dog.vx ? Math.sign(dog.vx) : Math.sign(p.x-dog.x) || p.dir;
+      dog.idle = dog.ground && !dog.vx ? dog.idle+dt : 0;
+      if (dog.ground) dog.stride += Math.abs(dog.x-prevX);
+    }
+
+    moveBlob(e,dt) {
+      const dx=this.p.x-e.x;
+      e.timer=decay(e.timer,dt);
+      if(e.action==='rest'){
+        if(!e.timer)e.action='patrol';
+        return;
+      }
+      if(e.action==='windup'){
+        if(!e.timer){
+          e.action='rush';
+          e.timer=e.duration;
+          if(e.hop)this.events.push('hop');
+          this.events.push('rush');
+        }
+        return;
+      }
+      if(e.action==='rush'){
+        const x=e.x+e.dir*e.speed*dt;
+        const u=e.timer/e.duration;
+        if(e.hop)e.y=e.floor-4*u*(1-u)*e.height;
+        const blocked=this.barriers.some(b=>x>b.x-34 && x<b.x+b.w+34);
+        if(!blocked)e.x=x;
+        if(!e.timer || blocked){
+          e.action='rest';
+          e.y=e.floor;
+          e.timer=.98+this.random()*.54;
+        }
+        return;
+      }
+      if(Math.abs(dx)<230 && !this.invuln){
+        e.action='windup';
+        // Commit before the warning. No retargeting or surprise changes mid-attack.
+        e.hop=this.level>0 && this.random()<.42;
+        e.height=32+this.random()*20;
+        e.timer=e.hop ? .67+this.random()*.15 : .51+this.random()*(this.level ? .21 : .08);
+        e.duration=.56+this.random()*.11;
+        e.speed=e.hop ? 254 : 292+this.random()*40;
+        e.dir=Math.sign(dx)||e.dir;
+        this.events.push('alert');
+        return;
+      }
+      if(Math.abs(e.x-e.home)>e.range)e.dir=Math.sign(e.home-e.x);
+      e.x+=e.dir*52*dt;
+      if((e.x-e.home)*e.dir>=e.range)e.dir=-e.dir;
+    }
+
+    storm(e,dt) {
+      const distance=Math.abs(e.x-this.p.x);
+      if(distance>=370){
+        e.phase=0;
+        e.warn=e.bolt=false;
+        return;
+      }
+      if(!e.phase){
+        e.strike=1.25+this.random()*.53;
+        e.warning=e.strike-(.92+this.random()*.23);
+        e.double=this.random()<.34;
+        e.echo=e.strike+.26+.65+this.random()*.19;
+        e.end=(e.double?e.echo:e.strike)+.26;
+        e.period=e.end+1.25+this.random()*.55;
+      }
+      e.phase+=dt;
+      const second=e.double && e.phase>=e.strike+.26;
+      const strike=second?e.echo:e.strike;
+      e.warn=e.phase>=e.warning && e.phase<strike;
+      const bolt=e.phase>=strike && e.phase<strike+.26;
+      if(bolt && !e.bolt)this.events.push('thunder');
+      e.bolt=bolt;
+      e.remaining=e.double && !second ? 2 : 1;
+      if(bolt && distance<38 && this.p.y<=e.floor+12)this.hurt(e);
+      if(e.phase>=e.period)e.phase=0;
+    }
+
+    moveSpike(e,dt) {
+      e.timer=decay(e.timer,dt);
+      if(!e.timer){
+        if(e.action==='curl'){
+          e.action='roll';
+          e.timer=.36+this.random()*.27;
+          e.speed=96+this.random()*25;
+        }else if(e.action==='patrol' && Math.abs(e.x-this.p.x)<360 &&
+          (e.x-e.home)*Math.sign(this.p.x-e.x)<e.range-26 && this.random()<.55){
+          e.action='curl';
+          e.timer=.48+this.random()*.45;
+          e.dir=Math.sign(this.p.x-e.x)||e.dir;
+        }else{
+          e.action='patrol';
+          e.timer=.63+this.random()*.82;
+          e.speed=40+14*this.level+this.random()*25;
+        }
+      }
+      if(e.action==='curl')return;
+      e.x+=e.dir*e.speed*dt;
+      if(e.action==='roll')e.spin=(e.spin||0)+e.dir*dt*9;
+      if ((e.x-e.home)*e.dir>=e.range){
+        e.x=e.home+e.dir*e.range;
+        e.dir*=-1;
+        if(e.action==='roll')e.timer=0;
+      }
+    }
+
+    updateEnemy(e, dt, prevY) {
+      const {p} = this;
+      if (e.type === 'cloud') return this.storm(e,dt);
+      // Never extend the spikes underneath Agnes as she walks past.
+      if (!(e.stun && e.stun <= dt && Math.abs(e.x-p.x)<=42 && p.y>e.y-55))
+        e.stun = decay(e.stun, dt);
+      if(e.type==="blob")this.moveBlob(e,dt);
+      else if (!e.stun) this.moveSpike(e,dt);
+      if (Math.abs(e.x - p.x) > 40 || p.y < e.y - 52 || p.y > e.y + 78) return;
+      if (p.vy > 0 && prevY <= e.y - 32 && (e.type === 'blob' || e.stun)) {
+        this.defeat(e);
+        p.vy = -350;
+        p.ground = false;
+        this.coyote = 0;
+      } else if (!e.stun) this.hurt(e);
+    }
+
+    defeat(e) {
+      e.dead = true;
+      this.defeated=e;
+      this.events.push('defeat');
+    }
+
+    hurt(obstacle) {
+      const p = this.p;
+      const fell = !obstacle.home;
+      if (this.invuln && !fell) return;
+      this.hp--;
+      this.events.push('hit');
+      if (!this.hp) {
+        this.status = 'lost';
+        this.hint = '';
+        this.events.push('lost');
+        return;
+      }
+      this.invuln = 1.55;
+      if (!fell) {
+        this.push=Math.sign(p.x-obstacle.x)||-p.dir;
+        this.recoil=.32;
+        this.jumpBuffer=this.coyote=0;
+        p.vy=-286;
+        p.ground=false;
+        if(obstacle.type==='blob'){
+          obstacle.y=obstacle.floor;
+          obstacle.action='rest';
+          obstacle.timer=1.25;
+        }
+      } else {
+        this.recoil=0;
+        p.x = this.respawnX;
+        p.y = this.safe.y;
+        p.vy = 0;
+        p.ground = true;
+        this.dog.dash = this.dog.idle = this.dog.vx = this.dog.scout = 0;
+        this.dog.leap = null;
+        this.dog.x = this.dogDestination();
+        this.dog.y = this.bankY(this.dog.x);
+      }
+      this.attempt=null;
+      this.offerHelp(obstacle);
+    }
+
+    offerHelp(obstacle) {
+      const misses = (this.misses.get(obstacle) || 0) + 1;
+      this.misses.set(obstacle, misses);
+      if (misses >= 2) {
+        this.helpTime = 3;
+        this.helpFor = obstacle;
+        this.help = obstacle.launch ? 'Попробуй с бревна!' : this.tip(obstacle);
+      }
+    }
+
+    tip(obstacle) {
+      const x = this.p.x;
+      if (this.level===0 && !obstacle && x >= 3800 && x < 4020) return 'Прыгни на гриб!';
+      if (!obstacle && this.stars.some(s=>s.spring && !s.taken) && x>=4020 && x<4360)
+        return x>4148 ? 'Вернись на гриб!' : 'С гриба прыгни вправо!';
+      if (this.level===1 && (obstacle || this.safe.x+this.safe.w-x<160)) {
+        if(this.safe.type==='cap' && !obstacle?.home) return 'Прыгни вправо с гриба!';
+        if(!obstacle?.home) return 'С края прыгни на гриб!';
+      }
+      const high = this.stars.find(s => s.launch && !s.taken && Math.abs(s.launch-x)<200);
+      if (!obstacle && high) {
+        if (this.p.y === 248) return high.x < x ? 'Прыгни с бревна влево!' : 'Прыгни с бревна вправо!';
+        return 'А если прыгнуть с бревна?';
+      }
+      const next = obstacle || [...this.enemies, ...this.platforms]
+        .filter(o => !o.dead && o.x >= x - 8 && o.x < x + 235 &&
+          ['log', 'spike', 'blob', 'cloud'].includes(o.type) && (o.home || o.type === 'log'))
+        .sort((a, b) => a.x - b.x)[0];
+      if (next?.type === 'cloud' && next.home) return next.remaining===2 ? 'Жди две молнии!' : 'После молнии беги!';
+      if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми лапку или перепрыгни!';
+      if (next?.type === 'blob') return 'Прыгни на Ворчуна или нажми лапку!';
+      if (next?.type === 'log') return 'Держи → и нажми ↑!';
+      if(this.safe.base && !obstacle && this.safe.x+this.safe.w-x>=155)return 'Подойди к краю!';
+      if(this.level===2 && (obstacle || this.safe.x+this.safe.w-x<155)){
+        const nextBank=this.banks[this.banks.indexOf(this.safe)+1];
+        if(nextBank?.base)return 'Прыгни, когда облако ниже!';
+        if(this.safe.base)return 'Прыгни с верхней точки!';
+      }
+      if (obstacle || this.safe.x + this.safe.w - x < 155) return 'У края держи → и нажми ↑!';
+      return 'Держи стрелку вправо!';
+    }
+  }
+
+  globalThis.Game = Game;
+})();

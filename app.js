@@ -1,0 +1,213 @@
+'use strict';
+const $ = s=>document.querySelector(s);
+const menu=$('#menu'), hud=$('#hud'), paw=$('[data-key=paw]');
+const portrait=matchMedia('(orientation:portrait)');
+let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
+try { storage=window.localStorage; } catch {}
+const levels=['Солнечный луг','Лес светлячков','Небесная башня'];
+const records=levels.map((_,i)=>readRecords(storage,i));
+const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
+const pressed=new Map(), taps=new Set();
+
+const {unlock,effect}=sound;
+function soundIcon(){
+  $('#sound').innerHTML='<svg viewBox="0 0 32 32"><path d="M2 11h6L17 4v24l-9-7H2Z"/><path stroke="currentColor" fill="none" stroke-width="3" d="'+
+    (muted?'M21 11l9 10m0-10-9 10':'M21 10q6 6 0 12M25 5q10 11 0 22')+'"/></svg>';
+  $('#sound').setAttribute('aria-pressed',String(!muted));
+}
+soundIcon();
+$('#sound').onclick=()=>{muted=!muted;sound.setEnabled(!muted);soundIcon();unlock();effect('star')};
+function clearInput(){
+  pressed.clear();taps.clear();
+  document.querySelectorAll('.down').forEach(el=>el.classList.remove('down'));
+}
+for(const button of document.querySelectorAll('[data-key]')){
+  button.onpointerdown=e=>{
+    if(mode!=='play')return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    pressed.set(e.pointerId,button.dataset.key);
+    taps.add(button.dataset.key);
+    button.classList.add('down');
+  };
+  button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{
+    pressed.delete(e.pointerId);
+    if(![...pressed.values()].includes(button.dataset.key))button.classList.remove('down');
+  };
+}
+document.oncontextmenu=e=>e.preventDefault();
+const book=$('#book');
+const icons={
+  play:'M8 4Q6 3 6 6V26Q6 29 9 28L27 17Q29 16 27 15Z',
+  home:'M2 14L16 2L30 14V17H26V29H19V20H13V29H6V17H2Z',
+  repeat:'M6 5V1L0 9L10 12L9 8A10 10 0 1 1 6 19H1A15 15 0 1 0 6 5',
+  cup:'M7 3H25V5H31Q31 16 23 17Q22 21 18 22V25L24 27V30H8V27L14 25V22Q10 21 9 17Q1 16 1 5H7ZM7 8H4Q5 13 8 14ZM25 8L24 14Q27 13 28 8Z',
+  clock:'M12 0H20V4H18V6L23 8L26 5L29 8L26 11A13 13 0 1 1 14 6V4H12ZM16 9A9.5 9.5 0 1 0 16 28A9.5 9.5 0 1 0 16 9ZM15 11H17L18 17L22 20L20 22L14 19Z',
+  heart:'M16 29C-13 9 9 -4 16 8C23 -4 45 9 16 29Z'
+};
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 32 32"><path fill-rule="evenodd" d="'+icons[name]+'"/></svg>';
+const cream='#fff4cc';
+let anim=0;
+function lettering(el,text){
+  if(el.dataset.word===text)return;
+  el.dataset.word=text;
+  el.innerHTML=text?ink(text):'';
+}
+function page(state,title,content,actions){
+  cancelAnimationFrame(anim);
+  clearInput();
+  if(mode==='play')feedback.pulse(0);
+  sound.setPlaying(false);
+  mode=state;hud.hidden=true;menu.hidden=false;$('#sound').hidden=false;
+  menu.className=state;
+  book.innerHTML=(title?'<div class="banner">'+ink(title,{color:cream,playful:true,weight:.195})+'</div>':'')+content+'<div class="actions"></div>';
+  for(const [label,symbol,action,major] of actions){
+    const button=document.createElement('button');
+    button.onclick=action;button.setAttribute('aria-label',label);
+    if(major)button.className='major';
+    button.innerHTML=(symbol?icon(symbol):'')+(major?ink(label,{weight:.18}):'');
+    $('.actions').append(button);
+  }
+}
+function home(){
+  game=new Game();
+  const logo=(word,color)=>ink(word,{playful:true,outline:'#fff2c6',weight:.227,color});
+  page('home','', '<div class="logo">'+logo('Агнес','#c33120')+logo('и Клюква','#ba301c')+'</div>'+
+    '<div class="subtitle">'+ink('в Стране фантазий',{color:cream,weight:.165})+'</div>',
+    [['Играть','play',()=>choose(false),true],['Мои рекорды','cup',()=>choose(true)]]);
+}
+const menuButton=['В меню','home',home];
+function choose(scores){
+  page('choose',scores?'Рекорды':'Куда идём?','<div class="places"></div>',[menuButton]);
+  levels.forEach((name,i)=>{
+    const button=document.createElement('button');
+    button.setAttribute('aria-label',name);
+    button.innerHTML='<span class="view"><b>'+ink(i+1)+'</b></span>'+
+      '<span class="placeName">'+ink(name)+'</span>'+
+      '<span class="best"><i class="gold"></i>'+ink(records[i].stars+' / 12')+'</span>';
+    button.onclick=()=>scores?historyPage(()=>choose(true),i):start(i);
+    $('.places').append(button);
+  });
+}
+function historyPage(back,index=game.level){
+  const best=records[index];
+  let lines='';
+  for(const [label,value] of [['Звёзды',best.stars+' / 12'],['Время',clockText(best.fast)],['Все 12 звёзд',clockText(best.full)]]){
+    lines+='<div class="line">'+ink(label)+ink(value)+'</div>';
+  }
+  page('recordsPage',levels[index],lines,[['Назад','',back,true]]);
+}
+function start(index){game=new Game(index);time=0;elapsed=0;resume()}
+const restart=()=>start(game.level);
+function resume(){
+  cancelAnimationFrame(anim);
+  clearInput();mode='play';menu.hidden=true;hud.hidden=false;$('#sound').hidden=true;
+  unlock();sound.setPlaying(true);updateHud();last=performance.now();
+}
+function pause(){
+  if(mode==='play')page('pause','Пауза','',[menuButton,['Продолжить','play',resume,true],['Сначала','repeat',restart]]);
+}
+$('#pause').onclick=pause;
+window.addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+portrait.addEventListener('change',()=>{if(portrait.matches)pause()});
+function finish(){
+  if(game.status==='won'){
+    const i=game.level;
+    records[i]=recordWin(records[i],game.count,elapsed);
+    try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
+  }
+  result(true);
+}
+function result(animate){
+  const won=game.status==='won';
+  const more=won && game.level<levels.length-1;
+  const actions=[menuButton];
+  if(more)actions.push(['Ещё раз','repeat',restart],['Далее','play',()=>start(game.level+1),true]);
+  else actions.push(['Ещё раз','repeat',restart,true]);
+  actions.push(['Мои рекорды','cup',()=>historyPage(()=>result(false))]);
+  page(won?'won':'lost',won?(more?'Ура!':'Победа!'):'Ещё раз?',
+    '<div class="slots" aria-hidden="true">'+'<i></i>'.repeat(12)+'</div>'+
+    '<div class="totals"><span id="sum"></span><span class="time">'+icon('clock')+ink(clockText(elapsed))+'</span></div>',
+    actions);
+  const stars=[...document.querySelectorAll('.slots i')], sum=$('#sum'), clock=$('.time');
+  const instant=!animate||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const startAt=performance.now()+340;
+  let lit=0;
+  lettering(sum,'0 / 12');
+  function tally(now){
+    const delta=instant?Infinity:now-startAt;
+    const goal=Math.min(game.count,Math.max(0,Math.floor(delta/92)+1));
+    while(lit<goal)stars[lit++].classList.add('lit');
+    const text=lit+' / 12';
+    if(sum.dataset.word!==text){
+      lettering(sum,text);
+      if(!instant)effect('tick');
+    }
+    if(delta>=game.count*92+120){
+      clock.classList.add('show');
+      if(!instant)effect('stamp');
+    }else anim=requestAnimationFrame(tally);
+  }
+  tally(performance.now());
+}
+function updateHud(){
+  const hp=$('#hp');
+  if(hp.dataset.n!==String(game.hp)){
+    hp.innerHTML=Array.from({length:3},(_,i)=>'<span style="color:'+(i<game.hp?'#c6382e':'#cdb592')+'">'+icon('heart')+'</span>').join('');
+    hp.dataset.n=game.hp;
+  }
+  lettering($('#count'),game.count+' / 12');
+  lettering($('#hint'),game.hint);
+  paw.classList.toggle('wait',game.cooldown>0);
+  lettering(paw.querySelector('span'),game.cooldown?String(Math.ceil(game.cooldown)):'');
+}
+lettering($('#rotate'),'Поверни телефон боком');
+page('loading','',ink('Зажигаем звёзды'),[]);
+function frame(now){
+  if(mode==="play")elapsed+=Math.max(0,now-last);
+  const dt=Math.max(.001,Math.min(.06,(now-last)/1000));
+  last=now;
+  if(mode==='play'){
+    const keys={};
+    for(const key of [...pressed.values(),...taps])keys[key]=true;
+    taps.clear();game.step(dt,keys);
+    feedback.tick(game,now);
+    if(game.p.ground && game.p.vx)effect("step");
+    for(const event of game.events){
+      effect(event);
+      if(event==='star')paint.burst(game.p.x,game.p.y-85);
+      if(event==='defeat')paint.burst(game.defeated.x,game.defeated.y-20);
+    }
+    updateHud();
+  }
+  if(mode==='play'||mode==='home'){
+    time+=dt;
+    paint.draw(game,time,dt,mode==='home');
+    if(game.status!=='play')finish();
+  }
+  requestAnimationFrame(frame);
+}
+window.addEventListener("hashchange",()=>location.reload());
+paint.ready.then(()=>{
+  home();
+  const level=['#meadow','#forest','#sky'].indexOf(location.hash);
+  if(level>=0){
+    game=new Game(level);
+    paint.draw(game,0,0,false);
+    page('entry',levels[level],'',[menuButton,['Играть','play',()=>start(level),true]]);
+  }
+  requestAnimationFrame(frame);
+}).catch(()=>lettering(book,'Обнови страницу'));
+
+// Cache only in a secure context. Gameplay also works over plain LAN HTTP.
+if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    const check=()=>{
+      if(navigator.onLine && !registration.installing && !registration.waiting)
+        registration.update().catch(()=>{});
+    };
+    window.addEventListener('online',check);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  }).catch(error=>console.warn('Офлайн-кэш недоступен',error));
+}
