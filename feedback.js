@@ -22,7 +22,7 @@ class MeadowFeedback {
     }
   }
 }
-const recordKeys=['meadowRecords','forestRecords','skyRecords'];
+const recordKeys=['meadowRecords','forestRecords','skyRecords','yarnRecords'];
 function readRecords(storage,level=0){
   try{
     const old=level===0?Number(storage.meadowStars):0;
@@ -31,6 +31,15 @@ function readRecords(storage,level=0){
     const stars=v=>Number.isInteger(v)&&v>=0&&v<=12?v:0;
     return {stars:Math.max(stars(old),stars(saved?.stars)),fast:duration(saved?.fast),full:duration(saved?.full)};
   }catch{return {stars:0,fast:null,full:null}}
+}
+// Records are written only at the finish. Older saves can have stars alone.
+// Only a contiguous run of wins counts, even with records from the open demo.
+function nextLevel(records){
+  return records.findIndex(r=>!r.fast && !r.full && !r.stars);
+}
+function canStart(records,index){
+  const next=nextLevel(records);
+  return Number.isInteger(index) && index>=0 && index<records.length && (next===-1 || index<=next);
 }
 function recordWin(previous,stars,elapsed){
   const ms=Math.max(1,Math.round(elapsed));

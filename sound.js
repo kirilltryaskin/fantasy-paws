@@ -2,7 +2,9 @@
 // Buffer whole clips so looping works offline without HTTP range requests.
 const sound = (() => {
   let context, music, musicGain, noise, enabled=true, playing=false;
-  let lastStar=-1, chain=0, stepAt=0;
+  let lastStar=-1, chain=0, stepAt=0, effects;
+  const motionState=new WeakMap();
+  const active=new Set();
   const clips={};
   function musicLevel(){
     if(!musicGain)return;
@@ -34,7 +36,9 @@ const sound = (() => {
       noise=context.createBuffer(1,Math.ceil(context.sampleRate*.25),context.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-      load('bark');load('meadow');
+      effects=context.createGain();
+      effects.connect(context.destination);
+      for(const name of ['bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
   }
@@ -43,7 +47,7 @@ const sound = (() => {
     gain.gain.setValueAtTime(.0001,start);
     gain.gain.linearRampToValueAtTime(volume,start+.007);
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-    source.connect(gain).connect(context.destination);
+    source.connect(gain).connect(effects);
   }
   function slide(a,b,d,v,delay=0,type='sine'){
     const osc=context.createOscillator(),t=context.currentTime+delay;
@@ -59,45 +63,144 @@ const sound = (() => {
     src.connect(filter);envelope(filter,v,t,d);
     src.start(t);src.stop(t+d);
   }
+  function sample(name,volume,rate=1,delay=0,offset=0,duration){
+    const clip=clips[name];
+    if(!clip)return;
+    const src=context.createBufferSource(), gain=context.createGain();
+    src.buffer=clip;
+    src.playbackRate.value=rate;
+    const at=context.currentTime+delay;
+    const length=Math.min(duration??Infinity,(clip.duration-offset)/rate);
+    gain.gain.setValueAtTime(volume,at);
+    gain.gain.setValueAtTime(volume,at+Math.max(0,length-.03));
+    gain.gain.linearRampToValueAtTime(0,at+length);
+    src.connect(gain).connect(effects);
+    active.add(src);
+    src.onended=()=>active.delete(src);
+    src.start(at,offset);
+    src.stop(at+length);
+    return gain;
+  }
+  // Pace the steps by actual travel. A stopped character never generates footsteps.
+  function motion(g){
+    if(!context||!playing||!enabled)return;
+    const {p,dog}=g;
+    const now=context.currentTime;
+    function state(actor){
+      if(!motionState.has(actor))motionState.set(actor,{x:actor.x,travel:0,next:0});
+      return motionState.get(actor);
+    }
+    const hero=state(p), friend=state(dog);
+    if(p.ground && p.vx && now>=stepAt && p.stride-hero.travel>=41){
+      hero.travel=p.stride;
+      stepAt=now+.14;
+      sample('sneakers',.14,hero.left?1.06:.93);
+      hero.left=!hero.left;
+      rustle(1400,.07,.07);
+    }
+    if(dog.leap && !friend.leap)sample('drift',.095,1.55);
+    if(!dog.leap && friend.leap && dog.ground)sample('paws',.16,.85,0,0,.12);
+    friend.leap=dog.leap;
+    if(dog.ground && Math.abs(dog.vx)>26 && dog.stride-friend.travel>=39 && now>=friend.next){
+      friend.travel=dog.stride;
+      friend.next=now+.15;
+      sample('paws',.105,1.12,0,friend.left ? .2 : 0,.14);
+      friend.left=!friend.left;
+    }
+    for(const e of g.enemies){
+      const m=state(e);
+      const volume=Math.max(0,1-Math.abs(e.x-p.x)/420);
+      const distance=Math.abs(e.x-m.x);
+      m.x=e.x;
+      if(e.dead||e.stun||!volume||e.action!=='roll'){
+        if(m.roll){
+          m.roll.gain.cancelScheduledValues(now);
+          m.roll.gain.setTargetAtTime(0,now,.012);
+          m.roll=null;
+        }
+      }
+      if(e.dead||e.stun||!volume)continue;
+      if(e.type==='cloud'){
+        // A passing breeze follows the idle bob, independent of the attack clock.
+        const bob=Math.floor((g.time*3+Math.PI/2)/(2*Math.PI));
+        if(m.bob!==undefined && m.bob!==bob && !e.bolt)sample('drift',.085*volume,.62);
+        m.bob=bob;
+      }else if(e.action==='roll'){
+        if(!m.roll && clips.roll){
+          m.roll=sample('roll',.52*volume,.47/Math.max(.35,e.timer));
+          slide(171,65,.2,.04*volume);
+        }
+      }else if(e.action==='patrol'||e.action==='chase'){
+        m.travel+=distance;
+        if(m.travel>=25 && now>=m.next){
+          m.next=now+.19;
+          m.travel=0;
+          if(e.type==='cat')sample('paws',.1*volume,1.3,0,m.left?.2:0,.14);
+          else if(e.type==='spike')sample('boots',.16*volume,m.left?1.12:.94);
+          else sample('sneakers',.15*volume,m.left ? .64 : .55);
+          m.left=!m.left;
+        }
+      }
+    }
+  }
   function effect(name){
     if(!context||!enabled)return;
     const now=context.currentTime;
     switch(name){
+      case 'needles':sample('needles',.42);break;
+      case 'rollAway':sample('roll',.38,.8);break;
+      case 'patter':sample('paws',.23);break;
+      case 'plop':slide(360,85,.18,.1);rustle(740,.2,.24);break;
+      case 'barkBelow':sample('bark',.31,.76);break;
+      case 'tunnel':sample('tunnel',.79,.96);sample('drift',.18,.74);break;
+      case 'drizzle':slide(770,2300,.48,.036);slide(1050,2620,.39,.026,.13);break;
+      case 'puppy':sample('puppy',.33);break;
+      case 'stitch':sample('needles',.27,1.25,0,0,.24);slide(420,930,.12,.064);break;
+      case 'unravel':sample('roll',.34,1.32);slide(360,145,.31,.069);break;
+      case 'sneeze':sample('sneeze',.5);break;
+      case 'refuse':sample('bark',.23,1.2,0,0,.25);break;
+      case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
-      case 'step':
-        if(now>=stepAt){rustle(1350,.075,.09);stepAt=now+.19}
-        break;
       case 'bounce':slide(155,740,.21,.095,0,'triangle');slide(540,980,.12,.045,.12);break;
       case 'stun':slide(690,270,.14,.08);slide(435,300,.12,.05,.1);break;
       case 'land':rustle(890,.16,.29);slide(150,56,.115,.083);stepAt=now+.16;break;
       case 'jump':slide(245,645,.19,.09);rustle(1600,.13,.09);break;
-      case 'paw': {
-        rustle(2100,.18,.15);
-        if(!clips.bark){slide(260,97,.14,.08,0,'triangle');break}
-        const src=context.createBufferSource(),gain=context.createGain();
-        src.buffer=clips.bark;gain.gain.value=.54;
-        src.connect(gain).connect(context.destination);
-        src.start(now+.08);
+      case 'paw':
+        sample('drift',.17,1.3);
+        if(clips.bark)sample('bark',.54,1,.08);
+        else slide(260,97,.14,.08,0,'triangle');
         break;
-      }
       case 'star': {
         chain=now-lastStar<.68?(chain+1)%3:0;lastStar=now;
         const hz=[795,1000,1190][chain];
         slide(hz,hz*1.04,.26,.092);slide(hz*2,hz*2.02,.16,.034,.04);break;
       }
-      case 'alert':slide(135,258,.22,.07,0,'triangle');break;
       case 'hop':slide(155,430,.16,.071,0,'triangle');break;
-      case 'thunder':rustle(410,.24,.55);slide(118,39,.32,.11,0,'triangle');break;
-      case 'rush':rustle(2400,.24,.21);break;
+      case 'thunder':
+        sample('thunder',.87,.91);
+        rustle(3700,.085,.29);
+        rustle(490,.24,.58);
+        slide(173,46,.42,.16,0,'triangle');
+        slide(99,43,.4,.085,.14,'triangle');
+        break;
+      case 'rush':sample('rush',.44,.95);rustle(2400,.22,.11);break;
       case 'hit':rustle(1400,.19,.31);slide(280,52,.36,.15,0,'triangle');break;
+      case 'stomp':sample('sneakers',.27,.68);slide(178,72,.14,.12);break;
       case 'defeat':slide(380,75,.14,.115);slide(625,1150,.16,.07,.07);break;
       case 'won':slide(450,1650,.64,.09);slide(895,1990,.51,.045,.12);break;
       case 'lost':slide(335,69,.65,.085,0,'triangle');break;
     }
   }
-  return {unlock,effect,
-    setPlaying(value){playing=value;musicLevel()},
-    setEnabled(value){enabled=value;musicLevel()}
+  return {unlock,effect,motion,
+    setPlaying(value){
+      if(!value && playing)for(const src of active)src.stop();
+      playing=value;musicLevel();
+    },
+    setEnabled(value){
+      enabled=value;
+      if(effects)effects.gain.setTargetAtTime(value?1:0,context.currentTime,.008);
+      musicLevel();
+    }
   };
 })();

@@ -4,7 +4,7 @@ const menu=$('#menu'), hud=$('#hud'), paw=$('[data-key=paw]');
 const portrait=matchMedia('(orientation:portrait)');
 let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
 try { storage=window.localStorage; } catch {}
-const levels=['Солнечный луг','Лес светлячков','Небесная башня'];
+const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек'];
 const records=levels.map((_,i)=>readRecords(storage,i));
 const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
 const pressed=new Map(), taps=new Set();
@@ -38,6 +38,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 document.oncontextmenu=e=>e.preventDefault();
 const book=$('#book');
 const icons={
+  lock:'M6 13V10A10 10 0 0 1 26 10V13H28Q30 13 30 16V28Q30 31 27 31H5Q2 31 2 28V16Q2 13 6 13ZM11 13H21V10A5 5 0 0 0 11 10ZM14 23V27H18V23A3.5 3.5 0 1 0 14 23Z',
   play:'M8 4Q6 3 6 6V26Q6 29 9 28L27 17Q29 16 27 15Z',
   home:'M2 14L16 2L30 14V17H26V29H19V20H13V29H6V17H2Z',
   repeat:'M6 5V1L0 9L10 12L9 8A10 10 0 1 1 6 19H1A15 15 0 1 0 6 5',
@@ -78,13 +79,26 @@ function home(){
 }
 const menuButton=['В меню','home',home];
 function choose(scores){
-  page('choose',scores?'Рекорды':'Куда идём?','<div class="places"></div>',[menuButton]);
+  const next=nextLevel(records);
+  const actions=[menuButton];
+  if(!scores){
+    if(next!==0)actions.push(['Сначала','repeat',()=>start(0),true]);
+    if(next>=0)actions.push([next===0?'Начать':'Продолжить','play',()=>start(next),true]);
+  }
+  page('choose',scores?'Рекорды':'Куда идём?','<div class="places"></div>',actions);
   levels.forEach((name,i)=>{
     const button=document.createElement('button');
+    const locked=!canStart(records,i);
+    const current=i===next && !scores;
+    button.disabled=locked;
     button.setAttribute('aria-label',name);
-    button.innerHTML='<span class="view"><b>'+ink(i+1)+'</b></span>'+
-      '<span class="placeName">'+ink(name)+'</span>'+
-      '<span class="best"><i class="gold"></i>'+ink(records[i].stars+' / 12')+'</span>';
+    if(current)button.setAttribute('aria-current','step');
+    let caption='<i class="gold"></i>'+ink(records[i].stars+' / 12');
+    if(locked)caption=ink(['','Пройди луг','Пройди лес','Пройди башню'][i]);
+    else if(current)caption=icon('play')+ink('Ты здесь');
+    button.innerHTML='<span class="view"><b>'+ink(i+1)+'</b>'+
+      (locked?'<span class="padlock">'+icon('lock')+'</span>':'')+'</span>'+
+      '<span class="placeName">'+ink(name)+'</span><span class="best">'+caption+'</span>';
     button.onclick=()=>scores?historyPage(()=>choose(true),i):start(i);
     $('.places').append(button);
   });
@@ -97,7 +111,31 @@ function historyPage(back,index=game.level){
   }
   page('recordsPage',levels[index],lines,[['Назад','',back,true]]);
 }
-function start(index){game=new Game(index);time=0;elapsed=0;resume()}
+const skip=$('#skip');
+skip.innerHTML=icon('play')+icon('play');
+let film=null, arrived=false;
+function scene(type,done){
+  cancelAnimationFrame(anim);
+  clearInput();
+  menu.hidden=hud.hidden=$('#sound').hidden=true;
+  unlock();sound.setPlaying(true);
+  mode='story';skip.hidden=false;
+  film={type,done,t:0,world:new Game(3)};
+  last=performance.now();
+}
+function endScene(){
+  if(!film)return;
+  const {done,type}=film;
+  film=null;skip.hidden=true;
+  if(type==='fall')arrived=true;
+  done();
+}
+skip.onclick=endScene;
+function start(index){
+  if(!canStart(records,index))return choose(false);
+  if(index===3 && !arrived)return scene('fall',()=>start(3));
+  game=new Game(index);time=0;elapsed=0;resume();
+}
 const restart=()=>start(game.level);
 function resume(){
   cancelAnimationFrame(anim);
@@ -110,13 +148,15 @@ function pause(){
 $('#pause').onclick=pause;
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-portrait.addEventListener('change',()=>{if(portrait.matches)pause()});
+portrait.addEventListener('change',clearInput);
 function finish(){
   if(game.status==='won'){
     const i=game.level;
     records[i]=recordWin(records[i],game.count,elapsed);
     try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
   }
+  if(game.status==='won' && game.level>=2)
+    return scene(game.level===2?'fall':'blanket',()=>result(true));
   result(true);
 }
 function result(animate){
@@ -162,18 +202,28 @@ function updateHud(){
   paw.classList.toggle('wait',game.cooldown>0);
   lettering(paw.querySelector('span'),game.cooldown?String(Math.ceil(game.cooldown)):'');
 }
-lettering($('#rotate'),'Поверни телефон боком');
 page('loading','',ink('Зажигаем звёзды'),[]);
 function frame(now){
   if(mode==="play")elapsed+=Math.max(0,now-last);
   const dt=Math.max(.001,Math.min(.06,(now-last)/1000));
   last=now;
+  if(mode==='story'){
+    if(document.hidden)return requestAnimationFrame(frame);
+    const before=film.t;
+    film.t+=dt;
+    paint.story(film,game);
+    for(const [at,key] of yarnStory.sounds[film.type]){
+      if(before<at && film.t>=at)effect(key);
+    }
+    if(film.t>=yarnStory.length[film.type])endScene();
+    return requestAnimationFrame(frame);
+  }
   if(mode==='play'){
     const keys={};
     for(const key of [...pressed.values(),...taps])keys[key]=true;
     taps.clear();game.step(dt,keys);
     feedback.tick(game,now);
-    if(game.p.ground && game.p.vx)effect("step");
+    sound.motion(game);
     for(const event of game.events){
       effect(event);
       if(event==='star')paint.burst(game.p.x,game.p.y-85);
@@ -191,8 +241,11 @@ function frame(now){
 window.addEventListener("hashchange",()=>location.reload());
 paint.ready.then(()=>{
   home();
-  const level=['#meadow','#forest','#sky'].indexOf(location.hash);
-  if(level>=0){
+  const level=['#meadow','#forest','#sky','#yarn'].indexOf(location.hash);
+  if(level>=0 && !canStart(records,level)){
+    paint.draw(game,0,0,true);
+    choose(false);
+  }else if(level>=0){
     game=new Game(level);
     paint.draw(game,0,0,false);
     page('entry',levels[level],'',[menuButton,['Играть','play',()=>start(level),true]]);

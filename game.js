@@ -25,6 +25,57 @@
       for (const i of [-1, 0, 1]) stars.push({x: x + i * 70, y: y + 38 * Math.abs(i), taken: false});
     };
 
+    if (level === 3) {
+      // The first two stitches teach the landing. Later bridges ask for the next
+      // colour in a visible alternating row. Either colour can be on either side.
+      game.pattern=[];
+      game.loops=[];
+      const loop=(x,tutorial=false)=>{
+        const color=game.pattern.length ? 1-game.pattern.at(-1) : Number(game.random()<.5);
+        const first=tutorial ? color : Number(game.random()<.5);
+        floor(x,224,294,'loop');
+        const s=platforms.at(-1);
+        s.knit=false;
+        s.color=color;
+        s.pattern=tutorial?[]:[1-color,color,1-color];
+        s.choices=tutorial?[{x:x+112,y:s.y,color}]:
+          [{x:x+61,y:s.y,color:first},{x:x+167,y:s.y,color:1-first}];
+        game.pattern.push(color);
+        game.loops.push(s);
+      };
+      const needle=(x,w,base,overpass=false)=>{
+        floor(x,w,base,'needle');
+        Object.assign(platforms.at(-1),{base,overpass});
+      };
+      const pin=x=>{
+        foe('pin',x,0);
+        Object.assign(enemies.at(-1),{action:'idle',timer:1+game.random()});
+      };
+      floor(-300,860,294,'wool');
+      loop(560,true);
+      loop(784,true);
+      floor(1008,892,294,'wool');
+      pin(1430);
+      loop(1900);
+      floor(2124,1256,294,'wool');
+      const cat=2740+Math.round(game.random()*100)-50;
+      foe('cat',cat,0);
+      enemies.at(-1).action='idle';
+      needle(cat-132,264,224,true);
+      needle(3500,200,269);
+      needle(3830,200,265);
+      floor(4150,150,294,'wool');
+      loop(4300);
+      loop(4524);
+      floor(4748,1142,294,'wool');
+      pin(5100);
+      stars.push({x:454,y:161},{x:684,y:148},{x:908,y:148},
+        {x:1535,y:43},{x:1965,y:154},{x:cat,y:160},
+        {x:3435,y:127},{x:3760,y:102},{x:4090,y:123},
+        {x:4370,y:156},{x:4590,y:156},{x:5100,y:53});
+      game.finish=5590;
+      return;
+    }
     if (level === 1) {
       // Learn the spring crossing before chaining two caps over the river.
       floor(-300,1060);
@@ -118,11 +169,11 @@
       this.misses = new Map();
       layout(this);
       // Gaps and solid obstacles both need a separate jump from the dog.
-      const banks = this.banks = this.platforms.filter(s => s.type !== 'log' && s.type !== 'mushroom');
+      const banks = this.banks = this.platforms.filter(s => !s.overpass && s.type !== 'log' && s.type !== 'mushroom');
       this.barriers = this.platforms.filter(s => s.type === 'log' || s.type === 'mushroom');
       for (let i=1; i<banks.length; i++) {
         const x = banks[i-1].x + banks[i-1].w;
-        this.barriers.push({x, w:banks[i].x-x});
+        if(banks[i].x>x)this.barriers.push({x, w:banks[i].x-x});
       }
       this.spring = null;
       this.springTime = 0;
@@ -134,7 +185,7 @@
       this.events.length = 0;
       if (this.status !== 'play' || !Number.isFinite(dt) || dt <= 0) return;
       if (keys.jump && !this.lastJump) this.jumpBuffer = .14;
-      if (keys.paw && !this.lastPaw && !this.cooldown) this.attack();
+      if (keys.paw && !this.lastPaw && !this.cooldown && !this.unravel) this.attack();
       this.lastJump = !!keys.jump;
       this.lastPaw = !!keys.paw;
       const direction = Number(!!keys.right) - Number(!!keys.left);
@@ -147,10 +198,26 @@
       const p = this.p;
       const feetBeforeLift=p.y;
       this.time+=dt;
-      for (const b of this.banks) {
+      if(this.unravel){
+        const back=this.unravel;
+        back.elapsed+=dt;
+        const t=Math.min(1,back.elapsed/.52);
+        p.x=back.from+(back.to-back.from)*t;
+        p.y=294-4*68*t*(1-t);
+        p.ground=t===1;
+        p.vx=p.vy=this.jumpBuffer=this.coyote=0;
+        if(p.ground){
+          this.unravel=null;
+          this.hint=this.helpTime ? this.help : '';
+        }
+        this.updateDog(dt);
+        return;
+      }
+      for (const b of this.platforms) {
         if (!b.base) continue;
         b.prevY=b.y;
-        const y=b.base+22*Math.sin(this.time*1.95+b.x);
+        const y=b.base+(b.overpass?12:22)*Math.sin(this.time*1.95+(b.start??b.x));
+        if(b.slideAt)b.x=b.start+300*(1-Math.min(1,(this.time-b.slideAt)/.7))**2;
         if (p.ground && this.safe===b) p.y=y;
         b.y=y;
       }
@@ -188,9 +255,22 @@
         if (prevX <= s.x - 12) p.x = Math.min(p.x, s.x - 12);
         if (prevX >= s.x + s.w + 12) p.x = Math.max(p.x, s.x + s.w + 12);
       }
+      if(this.loops){
+        const s=this.loops.find(s=>!s.knit);
+        this.activeLoop=s && s.x-p.x<360 ? s : null;
+        if(this.activeLoop){
+          // Do not let running, coyote jumps or an early launch bypass an entire stitch.
+          const edge=prevY>=s.y && p.vy>=0 ? s.x-5 : s.x+s.w-26;
+          p.x=Math.min(p.x,edge);
+        }
+      }
       if (p.x === prevX) p.vx = 0;
       for (const s of this.platforms) {
         if (feetBeforeLift > (s.prevY ?? s.y) || p.y < s.y || !onTop(p.x, s)) continue;
+        if(s.type==='loop' && !s.knit){
+          if(p.x<s.x+12 || s!==this.activeLoop)continue;
+          if(!this.stitch(s))return;
+        }
         p.y = s.y;
         p.vy = 0;
         p.ground = true;
@@ -203,7 +283,6 @@
         }
       }
       if (p.ground && !grounded) this.events.push('land');
-      this.idle = p.ground && p.x === prevX ? this.idle + dt : 0;
       if (p.ground) p.stride += Math.abs(p.x-prevX);
       this.rest = p.ground && !this.controlsHeld ? this.rest + dt : 0;
       if (p.y > 430) this.hurt(this.safe);
@@ -215,6 +294,7 @@
         this.updateEnemy(e, dt, prevY);
         if (this.status !== 'play') return;
       }
+      this.idle = p.ground && p.x === prevX ? this.idle + dt : 0;
       for (const s of this.stars) {
         if (s.taken || Math.abs(s.x - p.x) > 40 || s.y < p.y - 122 || s.y > p.y + 16) continue;
         s.taken = true;
@@ -231,10 +311,33 @@
         this.events.push('won');
       }
       const task = this.helpFor;
-      if (this.helpTime && (task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.home
-        ? task.dead || task.stun || p.x > task.x + 40
+      if (this.helpTime && (task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.type==='loop'
+        ? task.knit || task.x-p.x>360 : task.home
+        ? task.dead || task.stun || task.action==='chase' || p.x > task.x + 40
         : this.safe !== task)) this.helpTime = 0;
       this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
+    }
+
+    stitch(s){
+      const p=this.p;
+      const choice=s.choices.length===1 || p.x<s.x+s.w/2 ? s.choices[0] : s.choices[1];
+      if(choice.color!==s.color){
+        this.unravel={from:p.x,to:s.x-50,elapsed:0};
+        this.jumpBuffer=this.coyote=0;
+        this.events.push('unravel');
+        this.offerHelp(s);
+        return false;
+      }
+      s.knit=true;
+      s.knitAt=this.time;
+      if(s===this.loops.at(-1)){
+        // The last stitch pulls a needle in from the right, opening a high route.
+        this.platforms.push({type:'needle',overpass:true,start:4850,x:5150,w:180,
+          base:211,y:211,slideAt:this.time});
+      }
+      this.activeLoop=null;
+      this.events.push('stitch');
+      return true;
     }
 
     bounce(s) {
@@ -251,6 +354,13 @@
       const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' &&
         Math.abs(e.x - p.x) <= 330);
       dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      if(dog.target?.type==='pin'){
+        dog.refuse=.82;
+        this.cooldown=.82;
+        dog.target=null;
+        this.events.push('refuse');
+        return;
+      }
       dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
       dog.leap = null;
       dog.scout = 0;
@@ -270,6 +380,8 @@
 
     dogSpot(x) {
       // Keep all four paws on grass, even when both preferred spots are blocked.
+      const loop=this.loops?.find(s=>!s.knit);
+      if(loop)x=Math.min(x,loop.x-39);
       const b = this.barriers.find(b => x > b.x-39 && x < b.x+b.w+39);
       if (!b) return Math.max(42,x);
       return x < b.x+b.w/2 ? b.x-39 : b.x+b.w+39;
@@ -314,6 +426,7 @@
       const {p, dog} = this;
       const prevX = dog.x, prevY = dog.y;
       dog.scout = decay(dog.scout,dt);
+      dog.refuse=decay(dog.refuse||0,dt);
       const followY = this.bankY(dog.x);
       if (dog.dash) {
         dog.dash = decay(dog.dash, dt);
@@ -323,7 +436,11 @@
           dog.endX = e.x;
           dog.endY = e.y;
           if (t >= .5) {
-            if (e.type === 'spike') {
+            if(e.type==='cat'){
+              e.action='chase';
+              e.timer=3.6;
+              this.events.push('meow');
+            }else if (e.type === 'spike') {
               e.stun = 2.4;
               e.action='patrol';
               e.timer=0;
@@ -363,6 +480,7 @@
           if(t===1) dog.leap=null;
         } else dog.y=this.bankY(dog.x);
       }
+      if(this.activeLoop && !dog.dash && !dog.leap)dog.x=Math.min(dog.x,this.activeLoop.x-39);
       dog.vx = (dog.x - prevX) / dt;
       if (!dog.ground && prevY !== followY && dog.y === followY) dog.vx = 0;
       dog.vy = (dog.y - prevY) / dt;
@@ -411,7 +529,6 @@
         e.duration=.56+this.random()*.11;
         e.speed=e.hop ? 254 : 292+this.random()*40;
         e.dir=Math.sign(dx)||e.dir;
-        this.events.push('alert');
         return;
       }
       if(Math.abs(e.x-e.home)>e.range)e.dir=Math.sign(e.home-e.x);
@@ -441,7 +558,6 @@
       const bolt=e.phase>=strike && e.phase<strike+.26;
       if(bolt && !e.bolt)this.events.push('thunder');
       e.bolt=bolt;
-      e.remaining=e.double && !second ? 2 : 1;
       if(bolt && distance<38 && this.p.y<=e.floor+12)this.hurt(e);
       if(e.phase>=e.period)e.phase=0;
     }
@@ -474,9 +590,62 @@
       }
     }
 
+    pin(e,dt,prevY){
+      const p=this.p;
+      e.timer=decay(e.timer,dt);
+      const close=Math.abs(p.x-e.x)<43 && p.y>e.floor-60 && p.y<=e.floor+15;
+      if(!e.timer){
+        if(e.action==='idle'){
+          e.action='sniff';
+          e.timer=.65+this.random()*.35;
+        }else if(e.action==='sniff'){
+          e.action='soft';
+          e.timer=1.65+this.random()*.55;
+          if(Math.abs(e.x-p.x)<430)this.events.push('sneeze');
+        }else if(!close){
+          e.action='idle';
+          e.timer=1.1+this.random()*1.25;
+        }
+      }
+      if(!close)return;
+      if(e.action!=='soft')this.hurt(e);
+      else if(p.vy>0 && prevY<=e.floor-35 && p.y>=e.floor-35){
+        p.y=e.floor-35;
+        p.vy=-508;
+        p.ground=false;
+        this.jumpBuffer=this.coyote=0;
+        this.events.push('bounce');
+      }
+    }
+
+    cat(e,dt){
+      const p=this.p;
+      if(e.action==='chase'){
+        e.timer=decay(e.timer,dt);
+        const t=3.6-e.timer;
+        const target=e.timer>.8 ? clamp(this.dog.x,e.home-122,e.home+122) : e.home;
+        e.dir=Math.sign(target-e.x)||e.dir;
+        e.x+=clamp(target-e.x,-202*dt,202*dt);
+        e.y=e.floor-Math.abs(Math.sin(t*8))*16;
+        if(!e.timer && Math.abs(e.home-p.x)>55){
+          e.action='idle';
+          e.y=e.floor;
+        }
+        return;
+      }
+      e.dir=Math.sign(p.x-e.x)||e.dir;
+      // The kitten catches the yarn on the lower path. Take the needle or call Klyukva.
+      if(Math.abs(e.x-p.x)<47 && p.y>e.floor-55){
+        p.x=e.x+47*e.dir;
+        p.vx=0;
+      }
+    }
+
     updateEnemy(e, dt, prevY) {
       const {p} = this;
       if (e.type === 'cloud') return this.storm(e,dt);
+      if (e.type === 'pin') return this.pin(e,dt,prevY);
+      if (e.type === 'cat') return this.cat(e,dt);
       // Never extend the spikes underneath Agnes as she walks past.
       if (!(e.stun && e.stun <= dt && Math.abs(e.x-p.x)<=42 && p.y>e.y-55))
         e.stun = decay(e.stun, dt);
@@ -484,6 +653,7 @@
       else if (!e.stun) this.moveSpike(e,dt);
       if (Math.abs(e.x - p.x) > 40 || p.y < e.y - 52 || p.y > e.y + 78) return;
       if (p.vy > 0 && prevY <= e.y - 32 && (e.type === 'blob' || e.stun)) {
+        this.events.push('stomp');
         this.defeat(e);
         p.vy = -350;
         p.ground = false;
@@ -548,6 +718,19 @@
 
     tip(obstacle) {
       const x = this.p.x;
+      if(this.level===3){
+        if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190)){
+          if(this.activeLoop.choices.length===1)return 'Прыгни в петельку!';
+          if((this.misses.get(this.activeLoop)||0)>=3)return this.activeLoop.color?'Прыгни в круг!':'Прыгни в сердечко!';
+          return 'Продолжи узор!';
+        }
+        if(!obstacle && !this.stars[3].taken && Math.abs(x-this.stars[3].x)<165)
+          return 'После чиха прыгни на Пыхтю!';
+        const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
+        if(foe?.type==='pin')return 'Подожди, пока Пыхтя чихнёт!';
+        if(foe?.type==='cat')return 'Лапка или прыжок на спицу!';
+        if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
+      }
       if (this.level===0 && !obstacle && x >= 3800 && x < 4020) return 'Прыгни на гриб!';
       if (!obstacle && this.stars.some(s=>s.spring && !s.taken) && x>=4020 && x<4360)
         return x>4148 ? 'Вернись на гриб!' : 'С гриба прыгни вправо!';
@@ -564,7 +747,7 @@
         .filter(o => !o.dead && o.x >= x - 8 && o.x < x + 235 &&
           ['log', 'spike', 'blob', 'cloud'].includes(o.type) && (o.home || o.type === 'log'))
         .sort((a, b) => a.x - b.x)[0];
-      if (next?.type === 'cloud' && next.home) return next.remaining===2 ? 'Жди две молнии!' : 'После молнии беги!';
+      if (next?.type === 'cloud' && next.home) return 'Следи за Тучей!';
       if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми лапку или перепрыгни!';
       if (next?.type === 'blob') return 'Прыгни на Ворчуна или нажми лапку!';
       if (next?.type === 'log') return 'Держи → и нажми ↑!';
