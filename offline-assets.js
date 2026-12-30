@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-HJWdPqs/MVl+iVyRtiyMV32+Od2MgHr3VtInEjF4uCs="
+    "sha256-se9H0pGAvr0R3wE1JpYc+V4vyfdegeQmO1KN8uZutlU="
   ],
   [
     "art/breeze.png",
@@ -166,7 +166,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-M4Oh1NAPGpPQ/xrB6TQjf+cFldfGcUmX663DtnIbFZE="
+    "sha256-rfVLk4mrLD0tM+JzimO1orW6pLBtlV1/nezurJjYfRQ="
   ],
   [
     "sound.js",
@@ -178,7 +178,7 @@ self.offlineAssets = [
   ],
   [
     "style.css",
-    "sha256-MPPRpyRLgecem3Ykv/hf/oLTM+EZXFh4Gw8bZq8L8Zk="
+    "sha256-5j2SDdNldtXK1CarbfiK7weM7PEIt+pOLjz5ZIRVCQc="
   ],
   [
     "wind.js",

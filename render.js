@@ -665,6 +665,41 @@ const paint = (() => {
   const retryHead=new Path2D('M50 40H280V209L220 220 189 216 110 236H50Z');
   const retryBody=new Path2D('M92 268L171 219 189 213 200 191 218 197 221 217 271 244 254 276 246 276 247 306 263 347 290 544H90Z');
   const retryFist=new Path2D('M649 286 Q649 273 660 271 Q672 253 687 278 Q699 303 674 308 Q652 314 649 286Z');
+  function ending(t){
+    // A moonlit pause between adventures. The star the pair follows keeps travelling.
+    const ease=(start,length)=>{
+      const u=Math.min(1,Math.max(0,(t-start)/length));
+      return u*u*(3-2*u);
+    };
+    cam=0;
+    ctx.save();
+    ctx.drawImage(bg,20+55*ease(0,3),685,1060,335,0,0,844,390);
+    platform({type:'ground',x:-40,y:350,w:940});
+    const walk=Math.min(t,1.35),x= -74+310*walk-75*walk*walk;
+    const jump=Math.min(1,Math.max(0,(t-1.35)/.8));
+    const dogRun=Math.min(1.7,t),dogX=-155+300*dogRun-77*dogRun*dogRun;
+    shadow(x,351,49);shadow(dogX,352,55);
+    ctx.save();ctx.translate(x,353);ctx.scale(1.85,1.85);
+    if(t<1.35)drawAgnes({x:0,y:0,dir:1,vx:245,stride:walk*240,ground:true},0,t);
+    else if(jump<1)sprite(rest,gestures[2],0,-4*jump*(1-jump)*37,67,110);
+    else sprite(rest,gestures[0],0,0,56,114+Math.sin(t*3));
+    ctx.restore();
+    ctx.save();ctx.translate(dogX,355);ctx.scale(1.85,1.85);
+    if(t<1.7)drawDog({x:0,y:0,vx:275,stride:dogRun*232,dir:1,ground:true,idle:0});
+    else sprite(rest,gestures[5],0,0,61,68+Math.sin(t*4)*.85);
+    ctx.restore();
+    const u=ease(1.55,1.62);
+    const sx=287+486*u,sy=100+178*u-115*Math.sin(Math.PI*u);
+    ctx.globalAlpha=ease(.85,.46);
+    for(let i=1;i<=16;i++){
+      const v=Math.max(0,u-i*.012);
+      ctx.fillStyle='#ffdf86';
+      ctx.beginPath();ctx.arc(287+486*v,100+178*v-115*Math.sin(Math.PI*v),1.9*(1-i/17)*Math.sin(u*Math.PI),0,Math.PI*2);ctx.fill();
+    }
+    const size=54-12*u+3*Math.sin(t*3);
+    item('star',sx,sy+size/2+5*Math.sin(t*3),size*1.12,size);
+    ctx.restore();
+  }
   function retry(g,t){
     const ease=(start,end)=>{
       const u=Math.min(1,Math.max(0,(t-start)/(end-start)));
@@ -799,5 +834,5 @@ const paint = (() => {
   let decoded=0;
   const assets=[...images.map(i=>i.decode()),wind.ready,honey.ready,breeze.ready];
   const ready=Promise.all(assets.map(asset=>asset.then(()=>opening.progress(++decoded/assets.length))));
-  return {draw,burst,story,retry,dogPortrait,ready};
+  return {draw,burst,story,retry,ending,dogPortrait,ready};
 })();

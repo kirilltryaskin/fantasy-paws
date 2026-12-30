@@ -239,11 +239,28 @@ function finish(){
     return scene(game.level===2?'fall':'blanket',()=>result(true));
   result(true);
 }
+const finaleSounds=[[.25,'run'],[.48,'run'],[.73,'patter'],[1.35,'jump'],[1.72,'star'],[2.15,'land'],[3.1,'drizzle']];
+function finale(){
+  cancelAnimationFrame(anim);
+  clearInput();
+  mode='ending';
+  menu.hidden=hud.hidden=$('#sound').hidden=true;
+  const end=document.createElement('button');
+  end.id='ending';
+  end.setAttribute('aria-label','Продолжение следует');
+  const line=(word,color)=>ink(word,{playful:true,outline:'#392351',weight:.205,color});
+  end.innerHTML='<span>'+line('Продолжение','#fff3cd')+line('следует','#ffcb50')+'</span>';
+  $('main').append(end);
+  end.onclick=()=>{end.remove();home()};
+  sound.setPlaying(true);
+  last=performance.now();
+  time=matchMedia('(prefers-reduced-motion: reduce)').matches?4:0;
+  paint.ending(time);
+}
 function result(animate){
   const more=game.level<levels.length-1;
-  const actions=[menuButton];
-  if(more)actions.push(['Ещё раз','repeat',restart],['Далее','play',()=>start(game.level+1),true]);
-  else actions.push(['Ещё раз','repeat',restart,true]);
+  const actions=more?[menuButton]:[];
+  actions.push(['Ещё раз','repeat',restart],['Далее','play',more?()=>start(game.level+1):finale,true]);
   actions.push(['Мои рекорды','cup',()=>historyPage(()=>result(false))]);
   page('won',more?'Ура!':'Победа!',
     '<div class="slots" aria-hidden="true">'+'<i></i>'.repeat(12)+'</div>'+
@@ -269,6 +286,9 @@ function result(animate){
     }else anim=requestAnimationFrame(tally);
   }
   tally(performance.now());
+  if(!more && animate){
+    setTimeout(()=>{if(mode==='won' && sum.isConnected)finale()},4800);
+  }
 }
 function updateHud(){
   const controls=$('nav');
@@ -298,6 +318,14 @@ function frame(now){
   if(mode==="play")elapsed+=Math.max(0,now-last);
   const dt=Math.max(.001,Math.min(.06,(now-last)/1000));
   last=now;
+  if(mode==='ending' && !document.hidden){
+    const before=time;
+    time+=dt;
+    paint.ending(time);
+    for(const [at,key] of finaleSounds){
+      if(before<at && time>=at)effect(key);
+    }
+  }
   if(mode==='story'){
     if(document.hidden)return requestAnimationFrame(frame);
     const before=film.t;
