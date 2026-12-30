@@ -31,13 +31,33 @@ async function activate(){
 }
 self.addEventListener('activate',event=>event.waitUntil(activate()));
 
+// HTMLAudio seeks with single byte ranges even on the first play. Only the
+// complete, verified file belongs in Cache Storage.
+async function partial(hit,range){
+  const match=/^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+  if(!match || (!match[1] && !match[2]))return hit;
+  const file=await hit.blob();
+  const start=match[1]?Number(match[1]):Math.max(0,file.size-Number(match[2]));
+  const end=match[1] && match[2]?Math.min(Number(match[2]),file.size-1):file.size-1;
+  if(start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+file.size}});
+  return new Response(file.slice(start,end+1,file.type),{status:206,headers:{
+    'Accept-Ranges':'bytes',
+    'Content-Range':`bytes ${start}-${end}/${file.size}`,
+    'Content-Length':String(end-start+1)
+  }});
+}
+
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET'||request.headers.has('range'))return;
+  if(request.method!=='GET')return;
   const url=new URL(request.url);
   url.hash='';
   url.search='';
   const entry=entries.get(url.href===root?root+'index.html':url.href);
   if(!entry)return;
-  event.respondWith(caches.match(entry.key,{cacheName:store}).then(hit=>hit || fetch(request)));
+  const range=request.headers.get('range');
+  event.respondWith(caches.match(entry.key,{cacheName:store}).then(hit=>{
+    if(!hit)return fetch(request);
+    return range?partial(hit,range):hit;
+  }));
 });

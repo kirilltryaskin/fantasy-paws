@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-MWrKht/Bcg8P1CVrKmLApgU4alUpn939t+KIzErdpro="
+    "sha256-aS+014UXLH6+LhBtv229gfWiYN2AaTV7bbw3lQNm2Xw="
   ],
   [
     "art/dad.png",
@@ -51,6 +51,10 @@ self.offlineAssets = [
   [
     "audio/drift.mp3",
     "sha256-zKogMwnXh5bbQhgGVzq5HtRPWxVU1N8GuWJyKIpTLbg="
+  ],
+  [
+    "audio/intro.mp3",
+    "sha256-7BULs3/vi7FAYSF1vkeCHgB9PKUKXtjxqDuCEmKkULI="
   ],
   [
     "audio/meadow.mp3",
@@ -102,19 +106,23 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-4CC/wWdq9ONgx0PYpjMOv9hXkLS4w43JBJL+ea5mMCo="
+    "sha256-HLLsbVQay6t2hQdOTpVLZ9K93CIazuXMUkb/lu8BZ/E="
   ],
   [
     "index.html",
-    "sha256-cNxM31ueMVXu+C1R0lnofu3rTf8kaAclWzaZAGHVV+0="
+    "sha256-DzEotXDu3oSIECOhct6JST44dpozK+z4gOzVmh95TAk="
   ],
   [
     "lettering.js",
     "sha256-DEp0E8VFpMxTQ+ZRjAjQ/YjVRL3iBZPnvOCUcWNNtBo="
   ],
   [
+    "opening.js",
+    "sha256-A3Q47E/kgJ+i7/hFz38RvVo5JU31hOAN/0IM+QU+F0s="
+  ],
+  [
     "render.js",
-    "sha256-vy4l2PjKCkPoky+aO2wJ6it0yGVPoAnWjPO0oY2lpi4="
+    "sha256-vNhmZ7G5SqLOIFOAUmUxyFo7xVO4YxK0hUwUIMD6D4M="
   ],
   [
     "sound.js",
@@ -122,14 +130,14 @@ self.offlineAssets = [
   ],
   [
     "story.js",
-    "sha256-QnmZf0RPqtc4I9+0KJGj9lTieWaPTeJ3sR7nizaCuvM="
+    "sha256-nep07ymQEvRmtrjA93rE0BDd7S/YQb+sMtszSlmfn0k="
   ],
   [
     "style.css",
-    "sha256-+38tmTdrdF7I3Tmol8LRkCTwGhKgvTka+rXdxTHUcFY="
+    "sha256-vCgWKFgqMFlxhFqASbPUtLD9j9itOz+x28EUmWMZ75o="
   ],
   [
     "wool.js",
-    "sha256-CLZQ3HERfkwinBINmYX6LofxrAwo15TxIOoodMp7Fvc="
+    "sha256-mGxxCDuP3LnXFxXmoXMYRB4U0hXQc/b3IQFH3V3Y01A="
   ]
 ];

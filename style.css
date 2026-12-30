@@ -28,6 +28,8 @@ svg{display:block;fill:currentColor;pointer-events:none;width:55%}
 #count{width:14cqh;height:5.2cqh}
 #hint{left:52%;transform:translateX(-50%);text-align:center;max-width:53%;padding:1cqh 1.5cqw}
 #hint .ink{width:auto;height:5cqh;max-width:48cqw}
+#hud.yarn #hint{left:49%;max-width:39%}
+#hud.yarn #hint .ink{max-width:35cqw}
 #pause,#sound{right:max(3%,var(--right));width:12cqh;height:12cqh}
 nav{position:absolute;left:max(3%,var(--left));right:max(3%,var(--right));bottom:max(4%,var(--bottom));display:flex;align-items:center;gap:2cqw}
 nav button{position:relative;width:max(48px,16.5cqh);aspect-ratio:1;border-radius:50%;border:2px solid #fffc;color:white;background:#21151266;box-shadow:0 1px 3px #24120970}
@@ -107,3 +109,57 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 .places button:nth-child(4) .view:after{content:'';position:absolute;bottom:0;right:3%;height:17cqh;width:17cqh;background:url(art/wool.png) 0 0 / 400% auto}
 #skip{position:absolute;right:max(3%,var(--right));bottom:max(5%,var(--bottom));width:16cqh;height:11cqh;border:2px solid #66341b;background:#fff0cbd9;color:#66341b;border-radius:6cqh;display:flex;justify-content:center;align-items:center}
 #skip .icon{width:5cqh}
+
+#yarnChoice{position:absolute;left:46%;top:40%;width:26%;height:27%;display:flex;justify-content:space-between}
+#yarnChoice button{width:47%;height:100%;background:transparent}
+
+/* The studio slate is independent of the level textures. */
+.opening canvas,.opening #menu,.opening #sound{visibility:hidden}
+#studio{background:radial-gradient(ellipse at 50% 41%,#276571,#12364a 50%,#08172c 90%);overflow:hidden}
+#roll{width:100%;height:100%;background:none;transform:none}
+#studio .movie{width:100%;height:100%;fill:none}
+#fastStart{position:absolute;bottom:5%;right:max(3%,var(--right));width:14cqh;height:12cqh;color:#fce7bc;background:none}
+#clack{transform-origin:-104px -8px;transform:rotate(-12deg)}
+#director{transform:translateY(40px)}
+#pup{transform-origin:0 153px;transform:translateY(46px) scale(.84)}
+#brand,#wink{opacity:0}
+#halo{transform-origin:0 133px;transform:translateY(51px) scale(.94)}
+#loadLine{position:absolute;bottom:3%;left:36%;width:28%;height:1.6%;border-radius:8px;background:#08172c;overflow:hidden}
+#loadLine i{display:block;height:100%;background:#ffc555;transform:scaleX(0);transform-origin:left;border-radius:8px;transition:transform .2s}
+@media(prefers-reduced-motion:no-preference){
+  #studio .glint{animation:glint 2.8s ease-in-out infinite;transform-origin:0 0}
+  #studio:not(.rolling) #clack{animation:ready 1.8s ease-in-out infinite}
+  #studio:not(.rolling) #pup{animation:peek 2.6s ease-in-out infinite}
+  .rolling #clack{animation:snap 2.38s both}
+  .rolling #halo,.rolling #director{transition:transform .72s .24s;transform:none}
+  .rolling #pup{animation:direct 1.42s both}
+  .rolling #cue{opacity:0;transition:opacity .15s}
+  .rolling #brand{transform-origin:0 270px;animation:stamp .48s 2.09s both}
+  .rolling #production{transform-origin:0 336px;animation:stamp .41s 2.47s both}
+  .rolling #openEye{animation:blink .32s 3.18s}
+  .rolling #wink{animation:grin .32s 3.18s}
+  .premiere #menu.home{animation:dawn .64s both}
+  .premiere #menu.home .logo{animation:logoIn .88s .21s both}
+  .premiere #menu.home .subtitle{animation:ribbon .6s 1.03s both}
+  .premiere #menu.home .actions{animation:appear .5s 1.45s both}
+  .rolling.loaded{animation:irisOut .53s 4.12s both}
+  .premiere canvas{animation:dawn .55s both}
+  @keyframes irisOut{from{clip-path:circle(74% at 50% 45%)}to{clip-path:circle(0% at 50% 45%)}}
+  @keyframes peek{0%,100%{transform:translateY(46px) scale(.84)}55%{transform:translateY(41px) scale(.84)}}
+  @keyframes ready{0%,65%,100%{transform:rotate(-12deg)}80%{transform:rotate(-7deg)}}
+  @keyframes glint{0%,100%{opacity:.55;transform:scale(.62)}50%{opacity:1;transform:scale(1)}}
+  @keyframes direct{0%,36%{transform:translateY(46px) scale(.84)}75%{transform:translateY(-5px) rotate(5deg)}100%{transform:none}}
+  @keyframes snap{0%{transform:rotate(-12deg)}43%,78%{transform:rotate(-7deg)}83%{transform:rotate(-12deg)}89%,100%{transform:none}93%{transform:rotate(-2deg)}}
+  @keyframes stamp{0%{opacity:0;transform:scale(.42)}60%{opacity:1;transform:scale(1.09)}100%{opacity:1;transform:none}}
+  @keyframes blink{18%,82%{opacity:0}}
+  @keyframes grin{18%,82%{opacity:1}}
+  @keyframes dawn{from{opacity:0}to{opacity:1}}
+  @keyframes logoIn{0%{opacity:0;transform:translateY(-70%) rotate(-12deg)}68%{opacity:1;transform:translateY(4%) rotate(-2deg)}100%{transform:rotate(-4deg)}}
+  @keyframes ribbon{0%{opacity:0;transform:scaleX(.1)}70%{opacity:1;transform:scaleX(1.06) rotate(-3deg)}100%{transform:rotate(-3deg)}}
+  @keyframes appear{from{opacity:0;transform:translateY(50%)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+  .rolling #director,.rolling #pup,.rolling #halo,.rolling #clack{transform:none}
+  .rolling #cue{opacity:0}
+  .rolling #brand{opacity:1}
+}

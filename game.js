@@ -82,20 +82,16 @@
       return;
     }
     if (level === 3) {
-      // The first two stitches teach the landing. Later bridges ask for the next
-      // colour in a visible alternating row. Either colour can be on either side.
+      // Free choice first, then complete a pattern. Only a tap commits yarn.
       game.pattern=[];
       game.loops=[];
       const loop=(x,tutorial=false)=>{
-        const color=game.pattern.length ? 1-game.pattern.at(-1) : Number(game.random()<.5);
-        const first=tutorial ? color : Number(game.random()<.5);
+        const color=Number(game.random()<.5);
         floor(x,224,294,'loop');
         const s=platforms.at(-1);
         s.knit=false;
         s.color=color;
         s.pattern=tutorial?[]:[1-color,color,1-color];
-        s.choices=tutorial?[{x:x+112,y:s.y,color}]:
-          [{x:x+61,y:s.y,color:first},{x:x+167,y:s.y,color:1-first}];
         game.pattern.push(color);
         game.loops.push(s);
       };
@@ -264,8 +260,8 @@
       foe('cloud',3100);
       foe('blob',3550,52);
       foe('cloud',5250);
-      foe('spike',5540,42);
-      foe('cloud',5810);
+      foe('spike',5550,34);
+      foe('cloud',5870);
       stars.push({x:690,y:135},{x:2390,y:93},{x:3910,y:120},{x:4860,y:105});
       // Staircase above the storms. The crest alternates between two heights.
       const crest=game.random()<.5?227:251;
@@ -392,8 +388,19 @@
     step(dt, keys = {}) {
       this.events.length = 0;
       if (this.status !== 'play' || !Number.isFinite(dt) || dt <= 0) return;
-      if (keys.jump && !this.lastJump) this.jumpBuffer = .14;
-      if (keys.paw && !this.lastPaw && !this.cooldown && !this.unravel) this.attack();
+      if(this.canChoose && (keys.berry || keys.mint)){
+        this.weave={loop:this.activeLoop,color:keys.mint?1:0,age:0};
+        this.jumpBuffer=this.helpTime=this.idle=0;
+        this.hint='';
+        this.p.vx=0;
+        this.p.dir=1;
+        this.events.push('needles');
+      }
+      if (!this.weave && keys.jump && !this.lastJump) this.jumpBuffer = .14;
+      if(keys.paw && !this.lastPaw && !this.cooldown){
+        if(this.weave)this.weave.paw=true;
+        else this.attack();
+      }
       if(keys.dad && !this.lastDad)this.callDad();
       this.lastDad=!!keys.dad;
       this.lastJump = !!keys.jump;
@@ -410,20 +417,15 @@
       const feetBeforeLift=p.y;
       this.time+=dt;
       if(this.dad)this.updateDad(dt);
-      if(this.unravel){
-        const back=this.unravel;
-        back.elapsed+=dt;
-        const t=Math.min(1,back.elapsed/.52);
-        p.x=back.from+(back.to-back.from)*t;
-        p.y=294-4*68*t*(1-t);
-        p.ground=t===1;
-        p.vx=p.vy=this.jumpBuffer=this.coyote=0;
-        if(p.ground){
-          this.unravel=null;
-          this.hint=this.helpTime ? this.help : '';
+      if(this.weave){
+        const w=this.weave;
+        w.age+=dt;
+        if(w.age>=.85){
+          this.stitch(w.loop,w.color);
+          this.weave=null;
+          if(w.paw)this.attack();
         }
-        this.updateDog(dt);
-        return;
+        direction=0;
       }
       for (const b of this.platforms) {
         if (!b.base) continue;
@@ -442,6 +444,7 @@
         this.jumpBuffer = this.coyote = 0;
         this.attempt = this.stars.find(s => s.launch && !s.taken &&
           Math.abs(s.x-p.x)<65 && p.y===294);
+        this.loopAttempt=this.activeLoop && this.activeLoop.x-p.x<150 ? this.activeLoop : null;
         p.lead=-(p.lead||1);
         p.landing=0;
         // A shorter hop keeps her head in frame on the summit.
@@ -508,20 +511,13 @@
       }
       if(this.loops){
         const s=this.loops.find(s=>!s.knit);
-        this.activeLoop=s && s.x-p.x<360 ? s : null;
-        if(this.activeLoop){
-          // Do not let running, coyote jumps or an early launch bypass an entire stitch.
-          const edge=prevY>=s.y && p.vy>=0 ? s.x-5 : s.x+s.w-26;
-          p.x=Math.min(p.x,edge);
-        }
+        this.activeLoop=s && s.x-p.x<=105 ? s : null;
+        if(s)p.x=Math.min(p.x,s.x-5);
       }
       if (p.x === prevX) p.vx = 0;
       for (const s of this.platforms) {
         if (feetBeforeLift > (s.prevY ?? s.y) || p.y < s.y || !onTop(p.x, s)) continue;
-        if(s.type==='loop' && !s.knit){
-          if(p.x<s.x+12 || s!==this.activeLoop)continue;
-          if(!this.stitch(s))return;
-        }
+        if(s.type==='loop' && !s.knit)continue;
         p.y = s.y;
         p.vy = 0;
         p.ground = true;
@@ -536,6 +532,10 @@
       if(!grounded && p.ground && !this.dad?.rock){
         const rock=this.nearCliff();
         if(rock)this.offerHelp(rock);
+      }
+      if (p.ground && !grounded && this.loopAttempt){
+        if(!this.loopAttempt.knit && this.loopAttempt.x-p.x<150)this.offerHelp(this.loopAttempt);
+        this.loopAttempt=null;
       }
       if (p.ground && !grounded){p.landing=.15;this.events.push('land')}
       if (p.ground) p.stride += Math.abs(p.x-prevX);
@@ -567,7 +567,7 @@
       }
       const task = this.helpFor;
       if (this.helpTime && (task.climb ? this.nearCliff()!==task || !!this.dad?.rock : task.launch ? task.taken || Math.abs(task.launch-p.x)>210 || p.y===248 : task.type==='loop'
-        ? task.knit || task.x-p.x>360 : task.home
+        ? task.knit || this.activeLoop!==task : task.home
         ? task.dead || task.stun || task.action==='chase' || p.x > task.x + 40
         : this.safe !== task)) this.helpTime = 0;
       this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
@@ -637,16 +637,19 @@
       }
     }
 
-    stitch(s){
-      const p=this.p;
-      const choice=s.choices.length===1 || p.x<s.x+s.w/2 ? s.choices[0] : s.choices[1];
-      if(choice.color!==s.color){
-        this.unravel={from:p.x,to:s.x-50,elapsed:0};
-        this.jumpBuffer=this.coyote=0;
+    get canChoose(){
+      return !!this.activeLoop && this.p.ground && !this.weave && !this.recoil && !this.dog.dash;
+    }
+
+    stitch(s,color){
+      this.loopAttempt=null;
+      if(s.pattern.length && color!==s.color){
         this.events.push('unravel');
         this.offerHelp(s);
-        return false;
+        return;
       }
+      s.color=color;
+      this.pattern[this.loops.indexOf(s)]=color;
       s.knit=true;
       s.knitAt=this.time;
       if(s===this.loops.at(-1)){
@@ -867,8 +870,10 @@
     }
 
     storm(e,dt) {
-      const distance=Math.abs(e.x-this.p.x);
-      if(distance>=370){
+      // Pursue within this storm's stretch, without towing it to the next island.
+      const offset=this.p.x-e.home;
+      if(Math.abs(offset)>=370){
+        e.x+=clamp(e.home-e.x,-125*dt,125*dt);
         e.phase=0;
         e.warn=e.bolt=false;
         return;
@@ -882,13 +887,20 @@
         e.period=e.end+1.25+this.random()*.55;
       }
       e.phase+=dt;
+      // Commit to one column before the flash, including the echo. Once
+      // spent, the cloud can chase Agnes again but cannot hurt her yet.
+      if(e.phase<e.strike-.82 || e.phase>=e.end){
+        const dx=e.home+clamp(offset,-225,225)-e.x;
+        const speed=e.phase>=e.end?205:110;
+        e.x+=clamp(dx,-speed*dt,speed*dt);
+      }
       const second=e.double && e.phase>=e.strike+.26;
       const strike=second?e.echo:e.strike;
       e.warn=e.phase>=e.warning && e.phase<strike;
       const bolt=e.phase>=strike && e.phase<strike+.26;
       if(bolt && !e.bolt)this.events.push('thunder');
       e.bolt=bolt;
-      if(bolt && distance<38 && this.p.y<=e.floor+12)this.hurt(e);
+      if(bolt && Math.abs(e.x-this.p.x)<38 && this.p.y<=e.floor+12)this.hurt(e);
       if(e.phase>=e.period)e.phase=0;
     }
 
@@ -1077,9 +1089,10 @@
       if(this.nearCliff())return this.dad?.rock?'Прыгни с ладоней!':'Позови папу!';
       if(this.level===3){
         if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190)){
-          if(this.activeLoop.choices.length===1)return 'Прыгни в петельку!';
-          if((this.misses.get(this.activeLoop)||0)>=3)return this.activeLoop.color?'Прыгни в круг!':'Прыгни в сердечко!';
-          return 'Продолжи узор!';
+          const s=this.activeLoop;
+          if(!s.pattern.length)return 'Нажми на любой клубок!';
+          if((this.misses.get(s)||0)<2)return 'Продолжи узор!';
+          return s.color?'Нажми на круг!':'Нажми на сердечко!';
         }
         if(!obstacle && this.stars.some(s=>s.cushion && !s.taken && Math.abs(x-s.x)<165))
           return 'После чиха прыгни на Пыхтю!';

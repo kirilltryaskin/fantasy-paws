@@ -18,7 +18,7 @@ const paint = (() => {
     [23,718,333,205],[435,630,263,293],[801,642,269,281],[1175,642,260,281]
   ];
   // The four cells share the same shoe anchor, including when facing left.
-  function knitting(p,age,surface) {
+  function knitting(p,age,surface,color=0) {
     const work=age-1.05;
     const beat=(work%3.15)/.63;
     const stitch=beat%1;
@@ -37,13 +37,13 @@ const paint = (() => {
       const y=-55+44*drop*drop-Math.max(0,1-Math.abs(work-.45)/.09)*4;
       ctx.beginPath();
       ctx.moveTo(11,-53);ctx.quadraticCurveTo(x+side*(12-9*pull),y-6,x,y);
-      ctx.strokeStyle='#84213e';ctx.lineWidth=2.5;ctx.stroke();
-      ctx.strokeStyle='#ff7592';ctx.lineWidth=1.3;ctx.stroke();
+      ctx.strokeStyle=color?'#134954':'#84213e';ctx.lineWidth=2.5;ctx.stroke();
+      ctx.strokeStyle=color?'#64eee0':'#ff7592';ctx.lineWidth=1.3;ctx.stroke();
       if(drop===1)shadow(x,0,10);
       ctx.save();ctx.translate(x,y);ctx.rotate(side*(drop*3+pull*.22));
       ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);
-      ctx.fillStyle='#dc2355';ctx.fill();ctx.strokeStyle='#76203a';ctx.stroke();
-      ctx.clip();ctx.lineWidth=1.6;ctx.strokeStyle='#ff93a3';
+      ctx.fillStyle=color?'#109392':'#dc2355';ctx.fill();ctx.strokeStyle='#76203a';ctx.stroke();
+      ctx.clip();ctx.lineWidth=1.6;ctx.strokeStyle=color?'#caffea':'#ff93a3';
       for(let i=-2;i<=2;i++){
         ctx.beginPath();ctx.moveTo(-11,i*4-5);
         ctx.quadraticCurveTo(0,i*4+4,11,i*4+1);ctx.stroke();
@@ -51,6 +51,17 @@ const paint = (() => {
       ctx.restore();
     }
     ctx.drawImage(knit,180*frame,0,180,288,-37.5,-120,75,120);
+    if(color && frame>=2){
+      ctx.save();
+      ctx.beginPath();
+      if(frame===2){
+        ctx.moveTo(8,-66);ctx.lineTo(17,-59);ctx.lineTo(19,-44);
+        ctx.lineTo(-3,-44);ctx.lineTo(-2,-56);
+      }else ctx.roundRect(-6,-64,23,21,3);
+      ctx.clip();ctx.scale(.5,.5);
+      wool.cloth(ctx,-24,-148,78,82,color);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -399,17 +410,22 @@ const paint = (() => {
     // Keep the return jump visible to the right of the hearts.
     const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
     cam=cover?0:Math.max(0,Math.min(p.x-222-lookBack,g.finish-645));
+    const entrance=cover?opening.entrance():1;
     // Scroll each landscape over its full painted width, including the last frame.
     const progress=cam/Math.max(1,g.finish-645);
     const offset=level===0?130:level===1?32:0;
     if(level===4)amber.sky(ctx,cam,t);
     else if(level===3)ctx.drawImage(wool.bg,-progress*168,0,1012,390);
-    else ctx.drawImage(bg,(cover ? 603 : offset+(bg.naturalWidth-850-offset)*progress),level*341+3,850,335,0,0,844,390);
+    else ctx.drawImage(bg,(cover ? 603+62*(1-entrance)**3 : offset+(bg.naturalWidth-850-offset)*progress),level*341+3,850,335,0,0,844,390);
     if(cover) {
       platform({x:-30,w:940,y:344,type:'ground'});
-      sprite(team,poses[1],634,345,210,284);
-      sprite(team,poses[5],491,345,182,108);
-      item('star',721,102+4*Math.sin(t*2),81,69);
+      // Bring the painted title scene into focus in three depth planes.
+      const settle=(delay,duration)=>Math.max(0,1-Math.max(0,entrance-delay)/duration)**3;
+      sprite(team,poses[1],634-92*settle(0,.66),345,210,284);
+      const hop=settle(.12,.67);
+      sprite(team,poses[5],491-116*hop,345-112*hop*(1-hop),182,108);
+      const sparkle=1-settle(.58,.42);
+      if(sparkle)item('star',721,102+4*Math.sin(t*2),81*sparkle,69*sparkle);
       return;
     }
     ctx.save();
@@ -476,7 +492,8 @@ const paint = (() => {
       ctx.restore();
     }else {
       const surface=g.rest>=1.75 && g.platforms.find(s=>s.y===p.y && p.x>=s.x-12 && p.x<=s.x+s.w+12);
-      drawAgnes(p,g.rest,t,surface||g.safe);
+      if(g.weave)knitting(p,1.05+g.weave.age,g.safe,g.weave.color);
+      else drawAgnes(p,g.canChoose?0:g.rest,t,surface||g.safe);
     }
     if(g.invuln)impact(g);
     ctx.restore();
@@ -488,6 +505,10 @@ const paint = (() => {
     }
     sparks=sparks.filter(a=>a.life>0);
     ctx.restore();
+    if(level===3){
+      wool.blanket(ctx,g,t,cam);
+      if(g.canChoose)wool.choice(ctx,g,t);
+    }
   }
   // Local film clock, independent of the last hit, camera and level timer.
   const retryHead=new Path2D('M50 40H280V209L220 220 189 216 110 236H50Z');
@@ -615,11 +636,15 @@ const paint = (() => {
   }
 
   function story(film,g){
+    // The film's cloud floor is in screen coordinates, even after the tower finish.
+    cam=0;
     yarnStory.draw(film,g,{ctx,draw,knitting,drawAgnes,drawDog,team,poses,rest,gestures,sprite,shadow,platform,item,bg});
   }
   function dogPortrait(canvas){
     canvas.getContext('2d').drawImage(team,157,637,204,204,0,0,canvas.width,canvas.height);
   }
   images.push(dadArt.sheet);
-  return {draw,burst,story,retry,dogPortrait,ready:Promise.all(images.map(i=>i.decode()))};
+  let decoded=0;
+  const ready=Promise.all(images.map(i=>i.decode().then(()=>opening.progress(++decoded/images.length))));
+  return {draw,burst,story,retry,dogPortrait,ready};
 })();

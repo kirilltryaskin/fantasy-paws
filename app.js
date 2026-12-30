@@ -16,7 +16,7 @@ function soundIcon(){
   $('#sound').setAttribute('aria-pressed',String(!muted));
 }
 soundIcon();
-$('#sound').onclick=()=>{muted=!muted;sound.setEnabled(!muted);soundIcon();unlock();effect('star')};
+$('#sound').onclick=()=>{muted=!muted;if(muted)opening.stop();sound.setEnabled(!muted);soundIcon();unlock();effect('star')};
 function clearInput(){
   pressed.clear();taps.clear();
   document.querySelectorAll('.down').forEach(el=>el.classList.remove('down'));
@@ -36,6 +36,12 @@ for(const button of document.querySelectorAll('[data-key]')){
   };
 }
 const dadButton=$('[data-key=dad]');
+const yarnChoice=$('#yarnChoice');
+for(const button of yarnChoice.children){
+  button.onclick=()=>{
+    if(mode==='play' && game.canChoose)taps.add(button.dataset.yarn);
+  };
+}
 document.oncontextmenu=e=>e.preventDefault();
 const book=$('#book');
 const icons={
@@ -80,6 +86,8 @@ function home(){
 }
 const menuButton=['В меню','home',home];
 function choose(scores){
+  opening.stop();
+  $('main').classList.remove('premiere');
   const next=nextLevel(records);
   const actions=[menuButton];
   if(!scores){
@@ -210,7 +218,11 @@ function updateHud(){
     hp.dataset.n=game.hp;
   }
   lettering($('#count'),game.count+' / 12');
-  lettering($('#hint'),game.hint);
+  hud.classList.toggle('yarn',game.level===3);
+  yarnChoice.hidden=!game.canChoose;
+  const goal=game.level===3 && !game.loops[0].knit && game.time<4 && !game.activeLoop;
+  const choice=game.canChoose?(game.activeLoop.pattern.length?'Какая нитка дальше?':'Выбери нитку') : '';
+  lettering($('#hint'),game.hint || choice || (goal?'Свяжем плед для щенка!':''));
   dadButton.classList.toggle('help',!!game.dadHint);
   paw.classList.toggle('wait',game.cooldown>0);
   lettering(paw.querySelector('span'),game.cooldown?String(Math.ceil(game.cooldown)):'');
@@ -257,6 +269,7 @@ paint.ready.then(()=>{
   paint.dogPortrait(paw.firstElementChild);
   dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
   home();
+  opening.ready();
   const level=['#meadow','#forest','#sky','#yarn','#amber'].indexOf(location.hash);
   if(level>=0 && !canStart(records,level)){
     paint.draw(game,0,0,true);
@@ -267,7 +280,7 @@ paint.ready.then(()=>{
     page('entry',levels[level],'',[menuButton,['Играть','play',()=>start(level),true]]);
   }
   requestAnimationFrame(frame);
-}).catch(()=>lettering(book,'Обнови страницу'));
+}).catch(()=>{opening.fail();lettering(book,'Обнови страницу')});
 
 // Cache only in a secure context. Gameplay also works over plain LAN HTTP.
 if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator) {

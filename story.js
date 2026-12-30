@@ -23,7 +23,8 @@ const yarnStory=(()=>{
     const {ctx:c,bg,platform,item,knitting,drawDog,drawAgnes,shadow}=a;
     c.drawImage(bg,110,685,850,335,0,0,844,390);
     item('tower',136,298,254,218);
-    platform({type:'cloud',x:-40,y:295,w:940});
+    // Keep the seams between clouds clear of the knitting and take-off poses.
+    platform({type:'cloud',x:-80,y:292,w:940});
     const bx=665, by=297+5*Math.sin(17*t)*Math.max(0,1-Math.abs(t-4.1)*4);
     const basket=()=>c.drawImage(wool.art,1200,0,400,400,bx-78,by-156,156,156);
     basket();

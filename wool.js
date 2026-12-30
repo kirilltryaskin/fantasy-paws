@@ -105,38 +105,91 @@ const wool=(()=>{
   }
   function bridge(c,g,s,t){
     const {x,y,w}=s;
-    if(s.knit){
-      const progress=Math.min(1,Math.max(0,(g.time-s.knitAt)/.32));
-      const size=w*progress;
-      if(size>0){
-        cloth(c,x,y,size,32,s.color);
-        const strand=new Path2D();strand.moveTo(x,y+3);strand.lineTo(x+size,y+3);
-        cord(c,strand,colors[s.color],8);
+    const work=g.weave?.loop===s ? g.weave : null;
+    if(!s.knit && !work)return;
+    const index=work?work.color:s.color;
+    const wrong=work && s.pattern.length && index!==s.color;
+    const u=work?work.age/.85:1;
+    const size=w*(wrong ? .52*Math.sin(Math.PI*u):u*u*(3-2*u));
+    if(size>0){
+      cloth(c,x,y,size,32,index);
+      const strand=new Path2D();strand.moveTo(x,y+3);strand.lineTo(x+size,y+3);
+      cord(c,strand,colors[index],8);
+    }
+    if(work){
+      const d=g.dog;
+      const thread=new Path2D();
+      thread.moveTo(d.x+29,d.y-39);
+      thread.quadraticCurveTo(g.p.x-22,y+6,g.p.x+12,y-51);
+      thread.quadraticCurveTo(x+size*.54,y-70+8*Math.sin(t*21),x+size,y+2);
+      cord(c,thread,colors[index],4);
+      loop(c,x+size,y-17,index,.68);
+    }
+  }
+  function choice(c,g,t){
+    c.save();c.lineJoin=c.lineCap='round';
+    const s=g.activeLoop;
+    if(s.pattern.length){
+      c.save();c.translate(76,11);pattern(c,s);c.restore();
+    }
+    for(let i=0;i<2;i++){
+      const help=g.hint && g.misses.get(s)>=2 && s.color===i;
+      const hue=colors[i],x=i?556:440;
+      c.save();c.translate(x,209+Math.sin(4*t+i)*2);
+      if(help){const scale=1+.08*Math.sin(t*10);c.scale(scale,scale)}
+      ellipse(c,0,6,43,43,'#63322588');
+      ellipse(c,0,0,44,44,'#563122');
+      ellipse(c,0,0,41,41,'#fff5ce');
+      ellipse(c,0,0,38,38,hue[0]);
+      c.save();c.clip();
+      for(const angle of [0,2.1,2.1]){
+        c.rotate(angle);
+        for(let j=0;j<6;j++){
+          const yarn=new Path2D(),y=-38+j*7;
+          yarn.moveTo(-44,y);yarn.quadraticCurveTo(0,y+23,44,y-12);
+          cord(c,yarn,hue,7);
+        }
       }
-      if(progress<1)loop(c,x+size,y-8*(1-progress),s.color,1-progress*.7);
-      return;
+      c.restore();
+      ellipse(c,0,0,22,22,hue[0]);ellipse(c,0,0,20,20,'#fff5da');
+      loop(c,0,-13,i,.52);
+      c.restore();
     }
-    if(s.pattern.length && g.activeLoop===s){
-      const sample=new Path2D();
-      sample.roundRect(x-132,y+6,127,45,13);
-      stroke(c,sample,'#814927',5);fill(c,sample,'#fff1ba');
-      s.pattern.forEach((value,i)=>loop(c,x-111+i*42,y+13,value,.6));
-    }
-    const thread=new Path2D();
-    const d=g.dog;
-    if(g.activeLoop===s && Math.abs(g.p.x-x)<210 && d.ground && !d.refuse && Math.abs(d.x-x)<340){
-      thread.moveTo(d.x+Math.sign(x-d.x)*29,d.y-39);
-      thread.quadraticCurveTo(d.x+40,y+14,x,y+1);
-    }else thread.moveTo(x,y+1);
-    for(const choice of s.choices){
-      thread.quadraticCurveTo(choice.x-44,y+90,choice.x,y+46);
-    }
-    cord(c,thread,ivory,4);
-    for(const choice of s.choices){
-      const help=g.helpTime>0 && g.helpFor===s && choice.color===s.color;
-      const bob=Math.sin(t*(help?10:4)+choice.x);
-      loop(c,choice.x,choice.y+(help?bob*7:bob*2),choice.color,help?1.18:1);
-    }
+    c.restore();
+  }
+  function pattern(c,s){
+    const sample=new Path2D();
+    sample.roundRect(321,71,202,56,22);
+    stroke(c,sample,'#663924',5);fill(c,sample,'#fff2ca');
+    s.pattern.forEach((value,i)=>loop(c,350+i*48,80,value,.76));
+    ellipse(c,494,99,21,21,'#ffd481');
+    stroke(c,path('M485 93 C485 82 504 82 502 93 Q502 97 494 101 L494 104'),'#562b20',5);
+    ellipse(c,494,112,3,3,'#562b20');
+  }
+  function blanket(c,g,t,cam){
+    c.save();c.lineJoin=c.lineCap='round';
+    const panel=new Path2D();
+    panel.roundRect(597,15,151,46,22);
+    stroke(c,panel,'#603520',4);fill(c,panel,'#fff2cf');
+    c.save();c.translate(623,61);c.scale(.65,.65);
+    puppy(c,0,0,t,g.loops.every(s=>s.knit));
+    c.restore();
+    g.loops.forEach((s,i)=>{
+      const x=653+17*i;
+      const u=s.knit ? Math.min(1,(g.time-s.knitAt)/.68) : 0;
+      if(u<1){
+        const slot=new Path2D();slot.roundRect(x,25,14,26,6);
+        fill(c,slot,'#dec49c');
+        if(!s.knit)return;
+        const origin=s.x+s.w/2-cam;
+        const arc=4*u*(1-u);
+        loop(c,origin+(x+7-origin)*u,270-244*u-90*arc,s.color,1-.6*u);
+      }else{
+        const pop=Math.max(0,1-(g.time-s.knitAt-.68)/.24);
+        cloth(c,x,25-3*pop,16,26+6*pop,s.color);
+      }
+    });
+    c.restore();
   }
   function water(c,t,cam){
     for(let i=0;i<3;i++){
@@ -242,8 +295,13 @@ const wool=(()=>{
   }
   // Paint moving parts around their joints in the kitten's 400px atlas cell.
   const tail=path('M315 216 Q374 176 326 166 L283 153 283 59 400 55 400 239 357 242Z');
-  const paw=path('M118 250L96 286 0 270 0 172 58 185Z');
+  const paw=path('M118 250L96 286 0 270 0 172 55 189 74 219Z');
+  const stridePaw=path('M116 241L119 285 0 270 0 176 50 189 71 215Z');
   const kitten=path('M0 0H280L286 154 324 199 361 242 400 270V400H0V277L96 286 118 250 58 185 0 172Z');
+  const foreleg=path('M137 280 Q148 289 161 290 L189 314 199 322 Q194 341 177 356 L174 400 H78V339 L121 340Z');
+  const farHind=path('M237 327 Q259 320 278 319 L281 344 283 398 H195 V342 L228 342Z');
+  const hind=path('M301 339 Q331 326 350 295 L391 298 V400 H297Z');
+  const torso=path('M0 0H280L286 154 324 199 361 242 352 302 Q333 333 301 343 L278 321 Q258 320 229 332 L188 338 185 329 151 326 129 321 114 282 112 239 58 185 0 172Z');
   function cat(c,e,t){
     const playing=e.action==='chase';
     const u=e.bound?e.bound.age/e.bound.duration:0;
@@ -265,13 +323,24 @@ const wool=(()=>{
     c.translate(e.x,e.y+1);c.scale(-e.dir,1);
     c.scale((75+6*reach+3*crouch)/400,(65-6*crouch+Math.sin(4*t))/400);
     c.translate(-200,-395);
-    function part(mask,x,y,angle){
-      c.save();c.translate(x,y);c.rotate(angle);c.translate(-x,-y);
+    function part(mask,x,y,angle,stretch=1){
+      c.save();c.translate(x,y);c.rotate(angle);c.scale(stretch,stretch);c.translate(-x,-y);
       c.clip(mask);c.drawImage(wool.art,0,0,400,400,0,0,400,400);c.restore();
     }
     part(tail,343,223,.15*Math.sin(5*t)+.18*reach);
-    part(paw,111,268,playing ? .55*reach-.32-.29*tap : -.72*tap);
-    part(kitten,200,395,0);
+    if(playing){
+      // Lower the yarn paw before takeoff. Each bound returns all four
+      // paws to their footing before the next turn or hop.
+      const plant=e.bound ? 1 : Math.min(1,(3.6-e.timer)/.14,e.timer/.14);
+      part(stridePaw,141,268,-.72*tap*(1-plant)-1.39*plant+.79*reach);
+      part(farHind,270,321,-.42*reach,1.08);
+      part(hind,321,321,-.63*reach);
+      part(torso,200,395,0);
+      part(foreleg,161,301,.46*reach);
+    }else{
+      part(paw,111,268,-.72*tap);
+      part(kitten,200,395,0);
+    }
     if(t%2.6<.13||crouch>.85){
       ellipse(c,96,152,13,21,'#f2b262');
       ellipse(c,151,185,24,13,'#f7bd78');
@@ -286,5 +355,5 @@ const wool=(()=>{
     if(e.type==='cat')cat(c,e,t);
     c.restore();
   }
-  return {land,actor,puppy,cloth};
+  return {land,actor,puppy,cloth,choice,blanket};
 })();
