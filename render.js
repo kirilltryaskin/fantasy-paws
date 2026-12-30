@@ -67,7 +67,7 @@ const paint = (() => {
 
   // Preserve the painted head, shirt, backpack and trainers. Articulate the
   // limbs around the hip, so the support foot can stay planted during a step.
-  const torso=new Path2D('M0 0H330V168H223L256 210 230 239 223 236 210 292Q178 271 136 295L111 281 117 267 70 245 54 192 91 161H0Z');
+  const torso=new Path2D('M0 0H330V168H223Q241 205 210 292Q178 271 136 295L111 281 117 267 70 245 54 192 91 161H0Z');
   const pack=new Path2D('M75 240 Q82 214 115 194 L142 211 115 263 93 258Z');
   const trainer=new Path2D('M16 12L51 14 52 38Q75 60 81 67L87 90 6 94Z');
   function limb(x,y,u,v,r,color){
@@ -91,9 +91,20 @@ const paint = (() => {
     const a=15*Math.sin(swing),b=15*Math.cos(swing);
     const u=a+13*Math.sin(swing+flex),v=b+13*Math.cos(swing+flex);
     ctx.save();ctx.translate(x,y);
-    limb(a,b,u,v,6.1,skin);
-    limb(0,0,a,b,7,skin);
-    limb(0,0,a*.33,b*.33,10,near?'#fff0d6':'#ecc8a8');
+    // One contour from shoulder to wrist. Ease around the bend instead of
+    // drawing an outlined cap on each side of the elbow.
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(a*.76,b*.76);
+    ctx.quadraticCurveTo(a,b,a+(u-a)*.27,b+(v-b)*.27);
+    ctx.lineTo(u,v);
+    ctx.lineWidth=8.5;ctx.strokeStyle='#4b231e';ctx.stroke();
+    ctx.lineWidth=6.6;ctx.strokeStyle=skin;ctx.stroke();
+    ctx.save();ctx.rotate(-swing);
+    ctx.beginPath();ctx.moveTo(-5.4,8.5);
+    ctx.bezierCurveTo(-6.7,-9,6.7,-9,5.4,8.5);
+    ctx.quadraticCurveTo(0,6.3,-5.4,8.5);
+    ctx.fillStyle=near?'#fff0d6':'#ecc8a8';ctx.fill();
+    ctx.lineWidth=1;ctx.strokeStyle='#4b231e';ctx.stroke();
+    ctx.restore();
     ctx.translate(u,v);ctx.rotate(swing*.45);
     ctx.drawImage(team,389+271,53+172,40,43,-5,-5,10,11);
     ctx.restore();
@@ -132,7 +143,7 @@ const paint = (() => {
     const lean=.035+.12*sink+(air?-.13*rise:.035*swing);
     const flex=air ? .97+.48*rise : 1.48;
     ctx.save();ctx.rotate(lean);
-    arm(9,-24,swing+.1,flex,false);
+    arm(11,-24,swing+.1,flex,false);
     ctx.restore();
     foot(-1);foot(1);
     ctx.rotate(lean);
@@ -476,24 +487,30 @@ const paint = (() => {
     // Keep the return jump visible to the right of the hearts.
     const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
     cam=cover?0:Math.max(0,Math.min(p.x-222-lookBack,g.finish-645));
-    if(g.nearScale)cam=g.nearScale.origin;
-    else if(g.stops){
-      // Keep both shores in frame after the close-up, then resume tracking.
+    if(g.stops){
+      // Ease into the touch coordinates and follow Agnes again past the crossing.
+      // Keep tracking monotone even when she turns around to pick up a star.
+      cam=Math.max(0,Math.min(p.x-222,g.finish-645));
       for(const q of g.stops){
         const dx=p.x-q.origin,at=level===5?151:107;
-        if(dx<at-300 || dx>840)continue;
-        const ease=Math.min(1,(dx-at+300)/300,(840-dx)/270);
-        cam+=(q.origin-cam)*ease;
+        if(dx<at-400 || dx>1250)continue;
+        if(dx<at){
+          const u=(at-dx)/400;
+          const span=400+222-at;
+          cam=q.origin-u*u*(span+(2*span-400)*(1-u));
+        }else if(dx<=492)cam=q.origin;
+        else{
+          const u=(dx-492)/758;
+          cam=q.origin+u*u*(1028+1298*(1-u));
+        }
       }
     }
     const entrance=cover?opening.entrance():1;
     // Scroll each landscape over its full painted width, including the last frame.
     const progress=cam/Math.max(1,g.finish-645);
     const offset=level===0?130:level===1?32:0;
-    if(g.question){
-      g.scenery.draw(ctx,g.question,t);
-      return;
-    }
+    const carry=level===5 && g.question?.pick!=null ? g.question : null;
+    const blend=carry?Math.min(1,carry.t/.09,(carry.duration[carry.pick]-carry.t)/.1):0;
     if(g.scenery)g.scenery.sky(ctx,cam,t);
     else if(level===4)amber.sky(ctx,cam,t);
     else if(level===3)ctx.drawImage(wool.bg,-progress*168,0,1012,390);
@@ -540,14 +557,8 @@ const paint = (() => {
     if(g.stops)for(const q of g.stops){
       if(q.origin>cam+844 || q.origin+844<cam)continue;
       ctx.save();ctx.translate(q.origin,0);
-      if(level===6)honey.crossing(ctx,q,g.nearScale===q);
-      else if(q.solved){
-        for(let x=610;x<760;x+=19){
-          ctx.fillStyle='#65351e';ctx.fillRect(x-1,294,21,17);
-          ctx.fillStyle='#efa442';ctx.fillRect(x,294,17,14);
-          ctx.fillStyle='#ffdc86';ctx.fillRect(x,294,17,4);
-        }
-      }
+      if(level===6)honey.crossing(ctx,q);
+      else wind.crossing(ctx,q,t,carry===q,blend);
       ctx.restore();
     }
     if(level===1){
@@ -562,7 +573,7 @@ const paint = (() => {
       item('star',s.x,s.y+25+Math.sin(t*3+s.x*.02)*4,60,51);
     for(const e of g.enemies) if(!e.dead && Math.abs(e.x-cam-422)<500){
       if(e.type==='wind'||e.type==='bee')breeze.draw(ctx,g,e,t);
-      else if(level===3)wool.actor(ctx,e,t,g);
+      else if(e.type==='cat'||e.type==='pin')wool.actor(ctx,e,t,g);
       else enemy(e,t,p.x);
     }
     if(g.cuddling){ctx.restore();return}
@@ -574,11 +585,18 @@ const paint = (() => {
       dadArt.draw(ctx,x,y,dir,action,age);
       ctx.restore();
     }
-    if(dog.ground)shadow(dog.x,dog.y,36);
-    if(p.ground)shadow(p.x,p.y,25);
+    ctx.save();
+    if(carry){
+      ctx.globalAlpha*=1-blend;
+    }
+    if(!carry&&dog.ground)shadow(dog.x,dog.y,36);
+    if(!carry&&p.ground)shadow(p.x,p.y,25);
     ctx.save();
     ctx.translate(0,2);
-    if(dog.refuse>0){
+    if(carry){
+      drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
+      if(carry.t>1 && carry.options[carry.pick]===carry.answer)ctx.translate(492-151,0);
+    }else if(dog.refuse>0){
       const shake=Math.sin(dog.refuse*22);
       sprite(rest,gestures[5],dog.x+shake*3,dog.y,61,65+shake*3,dog.dir);
     }else if(g.activeLoop && dog.ground && Math.abs(p.x-g.activeLoop.x)<210 && Math.abs(g.activeLoop.x-dog.x)>10){
@@ -595,6 +613,7 @@ const paint = (() => {
       else drawAgnes(p,g.canChoose?0:g.rest,t,surface||g.safe);
     }
     if(g.invuln)impact(g);
+    ctx.restore();
     ctx.restore();
     for(const a of sparks) {
       a.life-=dt;a.x+=dt*a.vx;a.y+=dt*a.vy;a.vy+=dt*240;

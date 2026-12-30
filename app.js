@@ -43,7 +43,7 @@ hud.addEventListener('pointerup',e=>{
   if(gesture?.id!==e.pointerId)return;
   if(gesture.q===(game.question||game.nearScale) && hitItem(e)===gesture.q.hover){
     game.chooseItem(gesture.q.hover);
-    effect('tick');feedback.pulse(18);
+    effect('tick');feedback.press('tap',performance.now());
   }
   releaseItem();
 });
@@ -55,13 +55,20 @@ function clearInput(){
   pressed.clear();taps.clear();
   document.querySelectorAll('.down').forEach(el=>el.classList.remove('down'));
 }
+document.addEventListener('click',event=>{
+  if(event.target.closest('button:not([data-key]):enabled'))feedback.press('tap',performance.now());
+});
 for(const button of document.querySelectorAll('[data-key]')){
   button.onpointerdown=e=>{
     if(mode!=='play')return;
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
-    if(button.dataset.key!=='dad')pressed.set(e.pointerId,button.dataset.key);
-    taps.add(button.dataset.key);
+    const key=button.dataset.key;
+    // Fire directly in the touch gesture. The game loop still covers buffered jumps.
+    const unavailable=key==='paw'&&game.cooldown || key==='jump'&&!game.p.ground;
+    feedback.press(unavailable?'tap':key,performance.now());
+    if(key!=='dad')pressed.set(e.pointerId,key);
+    taps.add(key);
     button.classList.add('down');
   };
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{
@@ -98,7 +105,7 @@ function lettering(el,text){
 function page(state,title,content,actions){
   cancelAnimationFrame(anim);
   clearInput();
-  if(mode==='play')feedback.pulse(0);
+  if(mode==='play')feedback.stop();
   sound.setPlaying(false);
   mode=state;hud.hidden=true;menu.hidden=false;$('#sound').hidden=false;
   menu.className=state;
@@ -208,7 +215,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 portrait.addEventListener('change',clearInput);
 function finish(){
   if(game.status==='lost'){
-    feedback.pulse(0);
+    feedback.stop();
     return scene('retry',restart);
   }
   const i=game.level;
@@ -293,7 +300,7 @@ function frame(now){
     const keys={};
     for(const key of [...pressed.values(),...taps])keys[key]=true;
     taps.clear();game.step(dt,keys);
-    feedback.tick(game,now);
+    feedback.tick(game,performance.now());
     sound.motion(game);
     for(const event of game.events){
       effect(event);

@@ -2,10 +2,14 @@
 // A play session owns its question and clock. The renderer never chooses a
 // letter, advances time, changes input, or consumes the level's random stream.
 globalThis.wind=(()=>{
+  // Each group practices a different set of unstressed vowels.
   const words=[
-    [['МОСТ',1,'АОУ']],
-    [['ЛОДКА',1,'ОЫЭ'],['КЛЮЧ',2,'ЯЭЮ']],
-    [['ФОНАРЬ',1,'ИАО'],['РАКЕТА',1,'АОЫ'],['КЛЮКВА',2,'ИЮЯ']]
+    [['СОБАКА',1,'ОАУ'],['КОРОВА',1,'АОУ'],['ВОРОНА',1,'АОУ'],['СОРОКА',1,'ОАУ'],
+      ['ЛОПАТА',1,'ОАУ'],['БАНАН',1,'АОУ'],['КАРТИНА',1,'АОУ'],['САПОГИ',1,'АОУ']],
+    [['ПЕНАЛ',1,'ЕИЯ'],['ТЕТРАДЬ',1,'ИЕЯ'],['ЛИСИЦА',1,'ЕИЯ'],['БЕРЁЗА',1,'ИЕЯ'],
+      ['РЕБЯТА',1,'ЕИЯ'],['ПЕТУХ',1,'ЕИЯ'],['ДЕРЕВНЯ',1,'ИЕЯ'],['МЕДВЕДЬ',1,'ИЕЯ']],
+    [['МОЛОКО',3,'ОАУ'],['ВОРОБЕЙ',3,'АОУ'],['ЯБЛОКО',3,'АОУ'],['ХОРОШО',3,'АОУ'],
+      ['КАПУСТА',1,'АОУ'],['МАШИНА',1,'АОУ'],['ДОРОГА',1,'АОУ'],['МОРОЗ',1,'АОУ']]
   ];
   const places=[
     {x:242,y:286,angle:-.09,color:'#da432b'},
@@ -24,12 +28,12 @@ globalThis.wind=(()=>{
       [options[i],options[j]]=[options[j],options[i]];
     }
     const duration=options.map(ch=>insert+(ch===answer?1.1:1.04+(pole-start)/196));
-    return {word,blank,answer,options,duration,pick:null,hover:null,t:0,hint:'Нажми на букву '+answer+'!'};
+    return {word,blank,answer,options,duration,pick:null,hover:null,t:0,hint:''};
   }
   function hit(q,x,y){
     if(q.pick!=null)return -1;
     return places.findIndex(a=>{
-      const dx=x-a.x,dy=y-a.y,cs=Math.cos(a.angle),sn=Math.sin(a.angle);
+      const dx=x-a.x,dy=y+16-a.y,cs=Math.cos(a.angle),sn=Math.sin(a.angle);
       // Distance to the rounded corners of the painted 46 x 48 tile.
       const u=Math.max(0,Math.abs(dx*cs+dy*sn)-16);
       const v=Math.max(0,Math.abs(dy*cs-dx*sn)-17);
@@ -240,16 +244,7 @@ globalThis.wind=(()=>{
       ctx.save();ctx.scale(canvas.width/844,canvas.height/325);
       sky(ctx,0,0);ctx.restore();
     }
-    for(const x of [102,307,512,862])sprite(items,[444,934,363,205],x,416,218,148);
-    for(const x of [612,758]){
-      const s=x===612?1:-1;
-      place(x,360,1,0,()=>{
-        for(let i=0;i<13;i++)oval((r()*41-12)*s,15+r()*19,6+r()*9,1+r()*4,'#efffecb5');
-      });
-    }
     function shade(x,y,w){oval(x,y,w,4,'#532c2677')}
-    shade(340,309,47);shade(550,311,21);
-    sprite(items,[439,505,374,223],340,315,108,66);
     const signSeed=seed;
     function sign(offset,q,spacing,slotX){
       seed=signSeed;
@@ -383,20 +378,26 @@ globalThis.wind=(()=>{
         if(!near)wrist.x+=6*up*(1-grip);
         const elbow=joint(shoulder,near?wrist:{x:wrist.x-4,y:wrist.y},19,-1);
         const skin=near?'#ffb983':'#e49c70';
-        for(const ink of [true,false]){
-          line(shoulder,elbow,ink?11.8:9.6,ink?brown:skin);
-          line(elbow,wrist,ink?10.3:8.1,ink?brown:skin);
+        const before=segment(shoulder,elbow,.8),after=segment(elbow,wrist,.2);
+        function drawArm(){
+          c.beginPath();c.moveTo(shoulder.x,shoulder.y);c.lineTo(before.x,before.y);
+          c.quadraticCurveTo(elbow.x,elbow.y,after.x,after.y);c.lineTo(wrist.x,wrist.y);
+          c.strokeStyle=brown;c.lineWidth=11;c.stroke();
+          c.strokeStyle=skin;c.lineWidth=8.8;c.stroke();
         }
-        place(shoulder.x,shoulder.y,1,Math.atan2(shoulder.x-elbow.x,elbow.y-shoulder.y),()=>{
-          path('M-7 12Q-10 -6 -2 -7Q7 -9 8 11Q1 9 -7 12Z',near?'#fff3dc':'#f1cca7',brown,1.15);
-          path('M-5 8Q0 6 6 8M-5 5Q-4 0 -2 -1',null,'#e4b088',.7);
-        });
+        if(!near || grip<=.6)drawArm();
+        function sleeve(){
+          place(shoulder.x,shoulder.y,1,Math.atan2(shoulder.x-elbow.x,elbow.y-shoulder.y),()=>{
+            path('M-7 12Q-10 -6 -2 -7Q7 -9 8 11Q1 9 -7 12Z',near?'#fff3dc':'#f1cca7',brown,1.15);
+            path('M-5 8Q0 6 6 8M-5 5Q-4 0 -2 -1',null,'#e4b088',.7);
+          });
+        }
+        if(!near || grip<=.6)sleeve();
         const draw=()=>{
           // Both thumbs curl across the face. The near forearm passes in front
           // of the board and the far hand wraps around its right edge.
           if(near&&grip>.6){
-            line(elbow,wrist,10.3,brown);line(elbow,wrist,8.1,skin);
-            oval(elbow.x,elbow.y,4.7,4.7,skin);
+            drawArm();sleeve();
           }
           place(wrist.x,wrist.y,.464,near?mix(.8,-.25,grip):mix(-1.5,0,grip),()=>{
             c.translate(near?-81:-133,near?-165:-160);
@@ -437,11 +438,12 @@ globalThis.wind=(()=>{
         });
       }
     }
-    function draw(ctx,q,clock=0){
-      c=ctx;c.save();
+    function crossing(ctx,q,clock,active,actorOpacity=1){
+      c=ctx;c.save();c.translate(0,-16);
       c.lineCap=c.lineJoin='round';
-      c.drawImage(back,0,0,844,390);
-      breeze(ctx,clock);
+      shade(340,309,47);shade(550,311,21);
+      sprite(items,[439,505,374,223],340,315,108,66);
+      const acting=active && q.pick!==null;
       const tiles=places.map((p,i)=>({...p,ch:q.options[i]}));
       const chosen=tiles[q.pick],pending=tiles[q.hover],t=chosen?q.t:0;
       const spacing=160/q.word.length;
@@ -469,24 +471,32 @@ globalThis.wind=(()=>{
       sign(offset,q,spacing,slotX);
       if(right)bridge(drop);
       const hop=arc(close(drop,.03,.5));
-      shade(62,310,42-hop*13);
-      if(chosen && (drop>0 && drop<.58 || t>arrive+.26 && t<leave)){
-        sprite(team,[1164,643,351,269],64,313-hop*19,95,73);
-      }else sprite(team,[31,644,322,267],64,313,91,75);
+      if(acting){
+        c.save();c.globalAlpha*=actorOpacity;
+        shade(62,310,42-hop*13);
+        if(chosen && (drop>0 && drop<.58 || t>arrive+.26 && t<leave)){
+          sprite(team,[1164,643,351,269],64,313-hop*19,95,73);
+        }else sprite(team,[31,644,322,267],64,313,91,75);
+        c.restore();
+      }
       for(const a of tiles){
         if(a===chosen&&t>=arrive+.35)continue;
         shade(a.x,a.y+24,23);
         tile(a,a.x,a.y,a.angle,1,pending===a||a===chosen);
       }
-      shade(chosen?x+4:start+4,310-39*(x>290&&x<389),29-(stride.air||0)*10);
-      const runner=chosen?pose(x,backtrack?-1:1,stride,bend,hold,up):null;
-      if(!chosen)sprite(team,[74,46,207,493],start,312,60,142);
+      let runner;
+      if(acting){
+        c.save();c.globalAlpha*=actorOpacity;
+        shade(x+4,310-39*(x>290&&x<389),29-(stride.air||0)*10);
+        runner=pose(x,backtrack?-1:1,stride,bend,hold,up);
+        c.restore();
+      }
       if(chosen&&t>=arrive+.35){
         const take=ease(close(t,arrive+.35,leave));
         const toss=ease(close(t,lift+.31,slot));
         const rebound=right?0:close(drop,.24,.98);
-        const tx=mix(mix(runner.x,targetX,toss),chosen.x,rebound);
-        const ty=mix(mix(t<lift+.31?runner.y:213,178-offset,toss),chosen.y,rebound)
+        const tx=mix(mix(runner?.x??targetX,targetX,toss),chosen.x,rebound);
+        const ty=mix(mix(t<lift+.31&&runner?runner.y:213,178-offset,toss),chosen.y,rebound)
           -112*arc(rebound)-9*arc(close(drop,.98,1.13))*(right?0:1);
         const size=mix(mix(1-.17*take,.85*spacing/40,toss),1,rebound);
         tile(chosen,tx,ty,chosen.angle*(1-take)-.027*toss+rebound*(2*Math.PI+.027+chosen.angle),size);
@@ -499,7 +509,9 @@ globalThis.wind=(()=>{
           }
         }
       }
-      runner?.grasp();
+      if(runner){
+        c.save();c.globalAlpha*=actorOpacity;runner.grasp();c.restore();
+      }
       seed=87371;
       for(const x of [0,12,28,186,472,486,527,565,589,610,780,795,810,836]){
         flower(x,311,.5+r()*.93,x%3?'#fc5427':'#fff3c9');
@@ -507,6 +519,6 @@ globalThis.wind=(()=>{
 
       c.restore();
     }
-    Object.assign(api,{sky,thumbnail,draw});
+    Object.assign(api,{sky,thumbnail,crossing});
   }
 })();

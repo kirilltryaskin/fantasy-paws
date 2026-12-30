@@ -12,15 +12,32 @@
     const floor = (x, w, y = 294, type = level === 2 ? 'cloud' : 'ground') =>
       platforms.push({ x, w, y, type });
     const cap = x => floor(x,168,260,'cap');
-    const lift = (x,y) => {
-      floor(x,190,y);
-      platforms.at(-1).base=y;
+    const lift = x => {
+      floor(x,190,281);
+      platforms.at(-1).base=281;
+    };
+    // The two clouds exchange heights, with a pause at each end. A 120 px
+    // rise exceeds the 114 px jump, but the downhill transfer is generous.
+    const pair = (x,next,w,period) => {
+      const phase=game.random()*Math.PI*2;
+      for(const side of [1,-1]){
+        floor(side===1?x:next,side===1?190:w);
+        Object.assign(platforms.at(-1),{base:294,side,phase,period});
+      }
     };
     const log = x => floor(x, 104, 248, 'log');
     const foe = (type, x, range = 60, y = 294) => {
       enemies.push({ type, x, home: x, range, y: type === 'cloud' ? 130 : y,
         floor: y, dir: -1, action: "patrol", timer: 0, dead: false, stun: 0, warn: false, bolt: false, phase: 0 });
     };
+    // Randomise inside a tested patch of trail, never across a landing or puzzle.
+    const vary=(x,radius)=>x+Math.round((game.random()*2-1)*radius);
+    const visitor=(x,y=294,cat=game.random()<.5)=>{
+      const type=cat?'cat':'spike';
+      foe(type,vary(x,16),30,y);
+      if(type==='cat')enemies.at(-1).action='idle';
+    };
+    const stormOver=(a,b)=>foe('cloud',vary(game.random()<.5?a:b,64));
     if(level===5 || level===6){
       const orchard=level===6;
       game.scenery=orchard?honey:wind;
@@ -58,13 +75,26 @@
         foes.forEach((x,j)=>{
           const special=orchard?'bee':'wind';
           const type=(j===i || j===1)?special:(i+j)%2?'spike':'blob';
-          foe(type,base+x,36);
+          if(orchard && j===2 && !i)foe('wind',vary(base+x,28),36);
+          else if(j===2 && i===1)visitor(base+x);
+          else foe(type,base+x,36);
         });
         for(const x of [logs[0]+52,gaps.find(x=>x<stop)+62,stop+875,logs.at(-1)+52]){
           const high=logs.includes(x-52);
           stars.push({x:base+x,y:high?105:x===stop+875?203:135,taken:false});
         }
       });
+      // Break up the long run between crossings without adding more stars.
+      if(orchard){
+        log(5360);
+        visitor(10830);
+        stormOver(5710,11530);
+      }else{
+        visitor(5100);
+        stormOver(1180,11150);
+        log(10810);
+        visitor(13660);
+      }
       floor(bank,game.finish+720-bank);
       return;
     }
@@ -83,24 +113,36 @@
       floor(2370,1380);
       cliff(3750);
       floor(4265,510);
-      floor(4930,880);
+      // Climb a low crest and step down again before the broken shelves.
+      floor(4930,270,258,'rock');
+      floor(5200,320,192,'rock');
+      floor(5520,290,245,'rock');
       log(2730);
       foe('blob',600,56);
       foe('spike',1960,60);
       foe('blob',3210,64);
-      foe('spike',5320,76);
+      foe(game.random()<.5?'blob':'spike',4540,36);
+      foe('spike',5340,35,192);
       for(const [x,y] of [[650,125],[1200,66],[2770,70],[4850,127]])
         stars.push({x,y,taken:false});
       // Sandstone shelves. The middle ledge changes elevation between runs.
       const ledge=game.random()<.5?244:277;
       floor(5910,340,235,'rock');
       floor(6340,360,ledge,'rock');
-      floor(6810,1460);
+      // A hollow between two shoulders, with a shorter climb on the way out.
+      floor(6810,635,241,'rock');
+      floor(7445,295);
+      floor(7740,530,251,'rock');
       floor(8400,460,249,'rock');
       floor(8980,1280);
       log(9250);
-      foe(game.random()<.5?'blob':'spike',7250,50);
-      foe('spike',7890,38);
+      // Anchor patrols to the actual shelf, including the variable-height one.
+      foe('spike',vary(6480,16),30,ledge);
+      foe(game.random()<.5?'blob':'spike',7240,40,241);
+      const inHollow=game.random()<.5;
+      visitor(7585,294,inHollow);
+      foe('spike',8040,32,251);
+      visitor(8620,249,!inHollow);
       foe('blob',9710,56);
       // Dad launches Agnes onto the highest shelf above the gorge.
       cliff(10260);
@@ -112,7 +154,9 @@
       const edge=game.random()<.5?14660:14700;
       floor(11840,370,270,'rock');
       floor(12320,360,230,'rock');
-      floor(12790,930);
+      floor(12790,250,276,'rock');
+      floor(13040,350,202,'rock');
+      floor(13390,330,252,'rock');
       floor(13860,edge-13860);
       floor(edge,320,252,'rock');
       floor(edge+320,390,229,'rock');
@@ -120,11 +164,14 @@
       floor(edge+920,17000-edge-920);
       log(15860);
       foe('spike',11200,45);
-      foe('spike',13200,50);
+      foe('spike',vary(12040,18),32,270);
+      foe('spike',13200,50,202);
       foe('blob',14280,52);
+      foe('spike',edge+515,48,229);
       foe(game.random()<.5?'spike':'blob',16370,60);
       for(const [x,y] of [[11760,125],[12740,95],[edge+374,87],[15905,119]])
         stars.push({x,y,taken:false});
+      stormOver(11340,15660);
       game.finish=16740;
       return;
     }
@@ -166,7 +213,8 @@
       floor(4150,150,294,'wool');
       loop(4300);
       loop(4524);
-      floor(4748,2002,294,'wool');
+      floor(4748,802,294,'wool');
+      floor(5660,1090,294,'wool');
       pin(5100);
       stars.push({x:908,y:148},{x:1535,y:43,cushion:true},
         {x:3760,y:102},{x:5100,y:53});
@@ -223,6 +271,8 @@
       kitten(15930);
       stars.push({x:11470,y:81},{x:visitor,y:118},
         {x:14903,y:46,cushion:true},{x:15930,y:138});
+      foe('spike',vary(3100,14),24);
+      stormOver(6450,9610);
       game.finish=16422;
       return;
     }
@@ -284,7 +334,8 @@
       floor(15480,1140);
       foe('spike',12310,45);
       foe(game.random()<.5?'blob':'spike',13760,44);
-      foe('blob',15990,45);
+      foe('spike',14820,36);
+      foe('blob',vary(15990,20),45);
       stars.push({x:11475,y:74},{x:12955,y:117},
         {x:14345,y:89},{x:15990,y:134});
       game.finish=16320;
@@ -292,14 +343,13 @@
     }
     if (level === 2) {
       floor(-300,950);
-      lift(770,265);
+      lift(770);
       floor(1090,930);
       floor(2150,200,252);
-      lift(2480,271);
+      lift(2480);
       floor(2800,1060);
-      lift(3990,260);
-      floor(4310,190,242);
-      lift(4630,270);
+      pair(3990,4310,190,5.6);
+      lift(4630);
       floor(4950,1250);
       foe('blob',426,35);
       foe('cloud',1390);
@@ -314,10 +364,9 @@
       const crest=game.random()<.5?227:251;
       floor(6320,330,259);
       floor(6770,360,crest);
-      lift(7250,270);
+      lift(7250);
       floor(7550,1530);
-      lift(9210,264);
-      lift(9520,275);
+      pair(9210,9520,190,5);
       floor(9840,1470);
       floor(11440,430,255);
       foe('cloud',7990);
@@ -329,12 +378,11 @@
       // Slalom between lightning and the moving islands before the tower.
       const shift=game.random()<.5?-18:18;
       floor(12000,1620);
-      lift(13740+shift,271);
-      floor(14050,295,250);
-      lift(14460,269);
+      pair(13740+shift,14050,295,4.6);
+      lift(14460);
       floor(14770,1900);
       floor(16805,290,252);
-      lift(17220,267);
+      lift(17220);
       floor(17530,780);
       foe('cloud',12400);
       foe('cloud',13130);
@@ -352,6 +400,7 @@
       log(466);
       log(1370);
       log(2640);
+      log(4490);
       foe('blob', 970);
       foe('blob', 2210, 100);
       foe('blob', 3000);
@@ -371,7 +420,7 @@
       log(trunk);
       floor(7470,116,230,'mushroom');
       floor(7675,116,230,'mushroom');
-      foe('blob',6700,40);
+      foe('blob',vary(6700,26),40);
       foe('spike',8250,58);
       foe('blob',9220,50);
       stars.push({x:5310,y:102},{x:trunk+158,y:45,launch:trunk+52},
@@ -442,9 +491,13 @@
 
     puzzleStep(dt){
       const q=this.question;
+      if(q.pick===null || this.level===6){
+        this.updateDog(dt);
+        if(this.dog.ground)this.dog.dir=1;
+      }
       if(q.pick===null){
         q.wait+=dt;
-        this.hint=q.wait>=6 || q.errors>=2?q.hint:'';
+        this.hint=this.level===6 && (q.wait>=6 || q.errors>=2)?q.hint:'';
         return;
       }
       const correct=q.options[q.pick]===q.answer;
@@ -462,9 +515,10 @@
       this.question=null;
       this.events.push('tick');
       this.hint='';this.idle=0;this.helpTime=0;
-      this.p.x=q.origin+(this.level===5?492:107);
-      this.dog.x=q.origin+(this.level===5?64:792);
-      this.dog.y=294;this.dog.leap=null;this.dog.dash=0;
+      if(this.level===5){
+        this.p.x=q.origin+492;
+        Object.assign(this.dog,{x:q.origin+64,y:294,dir:1,leap:null,dash:0,vx:0,ground:true});
+      }
       this.respawnX=this.p.x;
     }
 
@@ -522,7 +576,15 @@
       for (const b of this.platforms) {
         if (!b.base) continue;
         b.prevY=b.y;
-        const y=b.base+(b.overpass?12:22)*Math.sin(this.time*1.95+(b.start??b.x));
+        let y;
+        if(b.side){
+          const wave=Math.sin(this.time*2*Math.PI/b.period+b.phase);
+          const u=clamp(wave*1.65,-1,1);
+          y=b.base+b.side*60*u*(1.5-.5*u*u);
+        }else{
+          const swing=b.overpass?12:this.level===2?46:22;
+          y=b.base+swing*Math.sin(this.time*(this.level===2?1.5:1.95)+(b.start??b.x));
+        }
         if(b.slideAt)b.x=b.start+300*(1-Math.min(1,(this.time-b.slideAt)/.7))**2;
         if (p.ground && this.safe===b) p.y=y;
         b.y=y;
@@ -639,9 +701,8 @@
         p.x=gate.origin+(this.level===5?151:107);
         if(p.ground){
           this.question=gate;
-          if(this.level===6){
-            this.dog.x=gate.origin+792;this.dog.y=294;this.dog.dash=0;this.dog.leap=null;
-          }
+          this.dog.dir=1;
+          this.p.dir=1;
           this.rest=0;p.vx=0;this.jumpBuffer=0;
           this.hint='';this.dad=null;
           return;
@@ -846,6 +907,13 @@
       }
       const onLog = this.barriers.some(b => b.type && onTop(x,b));
       const side = onLog ? Math.sign(dog.x-x) || -p.dir : dog.scout ? p.dir : -p.dir;
+      // Tuck in behind Agnes as the camera frames the puzzle.
+      const gate=this.stops?.find(q=>!q.solved && x>q.origin-150 && x<=q.origin+151);
+      if(gate && side===-1){
+        const at=this.level===5?151:107;
+        const u=clamp((x-gate.origin+150)/(at+150),0,1);
+        return x-(distance+(at-(this.level===5?64:39)-distance)*u);
+      }
       const preferred = this.dogSpot(x + side * distance);
       if (Math.abs(preferred-x) >= 76 && Math.abs(preferred-x) < 150) return preferred;
       const other = this.dogSpot(x - side * distance);
@@ -876,9 +944,6 @@
 
     updateDog(dt) {
       const {p, dog} = this;
-      if(this.nearScale || this.level===6 && this.stops.some(q=>q.solved && p.x>=q.origin+80 && p.x<q.origin+730 && dog.x>=q.origin+740)){
-        dog.dir=-1;dog.vx=0;dog.ground=true;return;
-      }
       const prevX = dog.x, prevY = dog.y;
       dog.refuse=decay(dog.refuse||0,dt);
       dog.scout = decay(dog.scout,dt);
@@ -978,6 +1043,13 @@
         }
         return;
       }
+      if(this.idle>.35 && Math.abs(dx)>=230 && Math.abs(this.p.x-e.home)<345 &&
+        onTop(e.home,this.safe) && this.safe.y===e.floor && !this.nearCliff() &&
+        !this.barriers.some(b=>b.type && b.x<Math.max(e.x,this.p.x) && b.x+b.w>Math.min(e.x,this.p.x))){
+        e.dir=Math.sign(dx);
+        e.x+=e.dir*117*dt;
+        return;
+      }
       if(Math.abs(dx)<230 && !this.invuln){
         e.action='windup';
         // Commit before the warning. No retargeting or surprise changes mid-attack.
@@ -1004,7 +1076,7 @@
         return;
       }
       if(!e.phase){
-        e.strike=1.25+this.random()*.53;
+        e.strike=(this.level===2?1.25:1.88)+this.random()*.53;
         e.warning=e.strike-(.92+this.random()*.23);
         e.double=this.random()<.34;
         e.echo=e.strike+.26+.65+this.random()*.19;
@@ -1015,7 +1087,7 @@
       // Commit to one column before the flash, including the echo. Once
       // spent, the cloud can chase Agnes again but cannot hurt her yet.
       if(e.phase<e.strike-.82 || e.phase>=e.end){
-        const dx=e.home+clamp(offset,-225,225)-e.x;
+        const dx=this.p.x-e.x;
         const speed=e.phase>=e.end?205:110;
         e.x+=clamp(dx,-speed*dt,speed*dt);
       }
@@ -1031,6 +1103,48 @@
 
     moveSpike(e,dt) {
       e.timer=decay(e.timer,dt);
+      // Commit to the spot where Agnes stopped. A jump or a dash can dodge
+      // the roll. A bark cancels it by switching the spike back to patrol.
+      if(e.action==='patrol' && e.pursuit!=null){
+        const dx=e.home-e.x;
+        if(Math.abs(dx)>1){
+          e.dir=Math.sign(dx);
+          e.x+=clamp(dx,-112*dt,112*dt);
+          return;
+        }
+        e.pursuit=null;
+        e.timer=0;
+      }
+      const {p,safe}=this;
+      if(e.action==='patrol' && this.idle>.5 && p.ground && !this.invuln &&
+        Math.abs(p.x-e.home)<290 && Math.abs(p.x-e.x)>40 &&
+        p.y===e.floor && safe.y===e.floor && onTop(e.home,safe) &&
+        // Waiting for a lightning strike to pass is part of the tower route.
+        !this.enemies.some(c=>c.type==='cloud' && Math.abs(c.home-p.x)<370) &&
+        !this.barriers.some(b=>b.type && b.x-34<Math.max(p.x,e.home) && b.x+b.w+34>Math.min(p.x,e.home))){
+        const right=safe.x+safe.w;
+        // Leave the entire Dad prompt, plus the collision radius, clear.
+        const edge=this.cliffs?.some(r=>r.x===right)?right-230:right-36;
+        const target=clamp(p.x,safe.x+36,edge);
+        if(Math.abs(target-e.home)>e.range){
+          e.pursuit=target;
+          e.dir=Math.sign(target-e.x);
+          e.action='curl';
+          e.timer=.43+this.random()*.32;
+        }
+      }
+      if(e.pursuit!=null){
+        if(e.action==='curl' && e.timer)return;
+        if(e.action==='curl'){
+          e.action='roll';
+          e.speed=170+this.random()*44;
+        }
+        const dx=clamp(e.pursuit-e.x,-e.speed*dt,e.speed*dt);
+        e.x+=dx;
+        e.spin=(e.spin||0)+dx/24;
+        if(e.x===e.pursuit)e.action='patrol';
+        return;
+      }
       if(!e.timer){
         if(e.action==='curl'){
           e.action='roll';
@@ -1092,8 +1206,11 @@
 
     cat(e,dt){
       const p=this.p;
-      if(e.action==='chase'){
-        e.timer=decay(e.timer,dt);
+      const following=e.action!=='chase';
+      const approach=following && this.idle>.35 && p.ground && p.y===e.floor &&
+        onTop(e.home,this.safe) && Math.abs(p.x-e.home)<250 && !this.weave;
+      if(!following || e.bound || approach || Math.abs(e.home-e.x)>1){
+        if(!following)e.timer=decay(e.timer,dt);
         // Pick a landing once per bound. Never swivel in flight or jump in place.
         if(e.bound){
           const b=e.bound;
@@ -1106,7 +1223,13 @@
             e.wait=.18;
           }
         }else if(e.wait>0)e.wait=decay(e.wait,dt);
-        else if(e.timer){
+        else if(following){
+          const dx=clamp((approach?p.x-Math.sign(p.x-e.x)*49:e.home)-e.x,-94,94);
+          if(Math.abs(dx)>3 && (!approach || Math.abs(p.x-e.x)>53)){
+            e.dir=Math.sign(dx);
+            e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
+          }
+        }else if(e.timer){
           const delta=this.dog.x-e.x;
           const returning=e.timer<1.1;
           const target=returning?e.home:clamp(this.dog.x-Math.sign(delta)*46,e.home-122,e.home+122);
@@ -1118,14 +1241,16 @@
             }
           }
         }
-        if(!e.timer && !e.bound && Math.abs(e.home-p.x)>55){
+        if(following){
+          if(!e.bound&&!approach&&Math.abs(e.home-e.x)<=3)e.x=e.home;
+        }else if(!e.timer && !e.bound && Math.abs(e.home-p.x)>55){
           e.action='idle';
           e.y=e.floor;
         }
-        return;
+        if(!following)return;
       }
       const dx=p.x-e.x;
-      if(Math.abs(dx)>24)e.dir=Math.sign(dx);
+      if(!e.bound && Math.abs(dx)>24)e.dir=Math.sign(dx);
       // Walking into the yarn blocks the player. Jumping over must not snap
       // Agnes back to the side the kitten happened to be facing.
       if(Math.abs(dx)<47 && p.y>e.floor-55){
@@ -1253,6 +1378,11 @@
       if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми на Клюкву или перепрыгни!';
       if (next?.type === 'blob') return 'Прыгни на Ворчуна или позови Клюкву!';
       if (next?.type === 'log') return 'Держи → и нажми ↑!';
+      if(this.safe.side===this.p.dir){
+        const toEdge=this.p.dir===1?this.safe.x+this.safe.w-x:x-this.safe.x;
+        if(!obstacle && toEdge>=155)return 'Подойди к краю!';
+        return 'Прыгни, когда будешь выше!';
+      }
       if(this.safe.base && !obstacle && this.safe.x+this.safe.w-x>=155)return 'Подойди к краю!';
       if(this.level===2 && (obstacle || this.safe.x+this.safe.w-x<155)){
         const nextBank=this.banks[this.banks.indexOf(this.safe)+1];

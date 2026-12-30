@@ -27,7 +27,7 @@ globalThis.honey=(()=>{
     return positions.findIndex(pos=>Math.abs(pos-x)<=28);
   }
   const labels=new Map();
-  let team,landscape,background,hive;
+  let landscape,hive;
   const image=src=>{const i=new Image();i.src=src;return i.decode().then(()=>i)};
   function layer(){
     const canvas=document.createElement('canvas');
@@ -36,15 +36,13 @@ globalThis.honey=(()=>{
   }
   async function prepare(){
     const values=new Set(tasks.flat().flatMap(([l,r,a,b])=>[l,r,a,b,r-l]));
-    const pictures=[image('art/team.png'),...Array.from(values,number=>{
+    await Promise.all(Array.from(values,number=>{
       const svg=ink(number,{color:'#4d1f24',weight:.22,outline:'#ffe997'}).replace('<svg ','<svg width="300" height="220" ');
       return image('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg))
         .then(icon=>labels.set(String(number),icon));
-    })];
-    [team]=await Promise.all(pictures);
+    }));
     landscape=layer();
-    background=layer();
-    const ctx=background.getContext('2d');
+    const ctx=landscape.getContext('2d');
     ctx.scale(2,2);
     hive=document.createElement('canvas');
     hive.width=140;hive.height=160;
@@ -177,39 +175,6 @@ globalThis.honey=(()=>{
         c.restore();
       }
     }
-    function bank(x,w){
-      at(x,297,1,()=>{
-        rect(0,0,w,120,8,'#6d3543',outline,3);
-        for(let row=0;row<5;row++){
-          for(let xx=12;xx<w-9;xx+=25){
-            const y=17+row*22,xx1=xx+rand()*4;
-            oval(xx1,y,10+rand()*3,7+rand()*3,pick(['#964039','#af5137','#58293d','#7b3538']),rand()*.5);
-          }
-        }
-        for(let i=0;i<w;i+=9)oval(i,-3,16,6+rand()*18,'#8e422b');
-        for(let i=0;i<w;i+=5)oval(i,-3,10,5+rand()*11,pick(['#bd5d2a','#ed8d19','#ffb323']));
-        for(let i=0;i<w*3;i++)oval(rand()*w,rand()*8-6,1+rand()*4,.8+rand(),pick(['#c74723','#f68e1a','#fff27b','#ffca30']),rand()*.6);
-        rect(-4,-6,w+9,5,3,'#ffde65');
-      });
-    }
-    function flower(x,y,s){
-      at(x,y,s,()=>{
-        shape('M0 0 L3 22',null,'#36574b',3);
-        oval(-3,12,8,3,'#437360',.4);oval(8,15,7,3,'#305751',-.6);
-        for(let i=0;i<8;i++)oval(6*Math.cos(i*pi/4),6*Math.sin(i*pi/4),6,2.7,'#fff4c8',i*pi/4);
-        oval(0,0,5,5,'#ec902e',0,'#bd5825',1)
-      });
-    }
-    function banks(){
-      bank(-20,355);bank(740,145);
-      for(const edge of [2,334,747,837]){
-        for(let i=0;i<5;i++)flower(edge+rand()*36-18,274+rand()*15,.5+rand()*.45)
-      }
-      for(const [x,y,s] of [[15,371,1.9],[56,387,1],[263,391,1.4],[825,383,1.6]]){
-        foliage(x,y,39*s,['#143c4b','#174957','#24635d','#457959','#96a64c','#d6c142']);
-        flower(x-15,y-14,s);flower(x+14,y+3,s*.83)
-      }
-    }
     function brass(x,y,r){
       oval(x,y,r,r,grad(x-r,y-r,x+r,y+r,'#fff7aa','#e28328','#ffdf69','#974025'),0,outline,2);
       oval(x,y,r*.54,r*.54,metal,0,'#893e24',1.5);
@@ -266,15 +231,13 @@ globalThis.honey=(()=>{
     function prepareScenery(){
       c.lineJoin=c.lineCap='round';
       garden();
-      landscape.getContext('2d').drawImage(c.canvas,0,0);
-      banks();
       // Fine flecks tie the shaded scenery to the painted sprites.
       for(let i=0;i<112000;i++){
         c.fillStyle=i%2?'#fffad01c':'#71233914';c.fillRect(rand()*844,rand()*390,.55,.65);
       }
     }
-    function scale(q,closeUp){
-      const i=q.solved?q.options.indexOf(q.answer):closeUp?q.pick:null;
+    function scale(q){
+      const i=q.pick;
       const t=q.solved?2.8:i==null?0:q.t;
       const correct=q.options[i]===q.answer;
       const flight=ease(t/.5)-(correct?0:ease((t-1.09)/.48));
@@ -301,25 +264,12 @@ globalThis.honey=(()=>{
         if(i!==chosen)weight(x,294,q.hover===i&&chosen==null?1.09:1,labels.get(q.options[i]));
       });
     }
-    function draw(q,t){
-      c.save();
-      c.lineJoin=c.lineCap='round';
-      c.drawImage(background,0,0,844,390);
-      breeze(t);
-      choices(q,scale(q,true));
-      // Draw the actors in front of the metalwork, as in the actual level.
-      oval(107,295,31,3,'#67253588');oval(792,295,39,4,'#67253588');
-      c.drawImage(team,74,46,207,493,80,172,54,123);
-      c.save();c.translate(792,295);c.scale(-1,1);c.drawImage(team,31,644,322,267,-39,-63,78,63);c.restore();
-      c.restore();
-    }
-    const result={prepareScenery,paintHive,breeze,draw,scale,choices};
+    const result={prepareScenery,paintHive,breeze,scale,choices};
     contexts.set(c,result);
     return result;
   }
   const ready=typeof document==='undefined'?Promise.resolve():prepare();
   return {ready,sky,thumbnail,hit,create,
-    draw(ctx,q,t){painter(ctx).draw(q,t)},
-    crossing(ctx,q,active){const art=painter(ctx);art.scale(q,false);if(active)art.choices(q,null)}
+    crossing(ctx,q){const art=painter(ctx);art.choices(q,art.scale(q))}
   };
 })();

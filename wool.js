@@ -303,7 +303,7 @@ const wool=(()=>{
   const hind=path('M301 339 Q331 326 350 295 L391 298 V400 H297Z');
   const torso=path('M0 0H280L286 154 324 199 361 242 352 302 Q333 333 301 343 L278 321 Q258 320 229 332 L188 338 185 329 151 326 129 321 114 282 112 239 58 185 0 172Z');
   function cat(c,e,t){
-    const playing=e.action==='chase';
+    const playing=e.action==='chase'||!!e.bound;
     const u=e.bound?e.bound.age/e.bound.duration:0;
     const reach=Math.sin(Math.PI*u);
     const crouch=Math.sin(Math.PI*(e.wait||0)/.18);

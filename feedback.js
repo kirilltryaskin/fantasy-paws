@@ -3,22 +3,32 @@ class MeadowFeedback {
   constructor(vibrate) {
     this.vibrate=vibrate;
     this.nextStep=0;
-    this.barkEnd=0;
+    this.actionEnd=0;
   }
   pulse(pattern){
-    try { this.vibrate(pattern); } catch { /* Optional device feature. */ }
+    try { return this.vibrate(pattern)!==false; } catch { return false; }
+  }
+  stop(){
+    this.actionEnd=this.nextStep=0;
+    this.pulse(0);
+  }
+  press(key,now){
+    // Calling vibrate again interrupts the current pattern, even on the next frame.
+    if(now<this.actionEnd)return;
+    const paw=key==='paw',jump=key==='jump';
+    const pattern=paw?[45,50,45]:jump?65:32;
+    if(!this.pulse(pattern))return;
+    if(paw||jump)this.actionEnd=now+(paw?140:65);
+    this.nextStep=now+(paw?205:jump?150:285);
   }
   tick(game,now){
     if(game.events.includes('paw')){
-      this.pulse([28,52,32]);
-      this.barkEnd=now+112;
-      this.nextStep=now+180;
-    }else if(game.events.includes('jump') || game.events.includes('bounce')){
-      if(now<this.barkEnd)return;
-      this.pulse(36);
-    }else if(game.p.ground && game.p.vx && now>=this.nextStep){
-      this.pulse(10);
-      this.nextStep=now+320;
+      this.press('paw',now);
+    }else if(game.events.some(event=>event==='jump'||event==='bounce'||event==='boost')){
+      this.press('jump',now);
+    }else if(game.p.ground && game.p.vx && !game.recoil && !game.question && now>=this.nextStep){
+      this.pulse(24);
+      this.nextStep=now+285;
     }
   }
 }
