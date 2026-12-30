@@ -90,7 +90,7 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-fEwoc6iJ0JAbT3QM1yLEL5qb+7HlMZaji6xwElgshC0="
+    "sha256-1MSsJ5seQNqT+xbpLZaHWJB4nSkixuzVlwpZk0pjaV0="
   ],
   [
     "index.html",

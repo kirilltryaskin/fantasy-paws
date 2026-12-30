@@ -357,19 +357,25 @@
       const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' &&
         Math.abs(e.x - p.x) <= 330);
       dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-      if(dog.target?.type==='pin'){
-        dog.refuse=.82;
-        this.cooldown=.82;
-        dog.target=null;
-        this.events.push('refuse');
-        return;
-      }
       dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
       dog.leap = null;
       dog.scout = 0;
       dog.startX = dog.x;
       dog.startY = dog.y;
       dog.endX = dog.target?.x ?? this.dogSpot(p.x + p.dir * 170);
+      if(dog.target?.type==='pin'){
+        // Bark from the near side. Even a close-range command must protect
+        // Agnes before she reaches the needles, not after the return dash.
+        const pin=dog.target;
+        dog.endX=pin.x-82*dog.attackDir;
+        dog.target=null;
+        if(pin.action==='soft')pin.timer=Math.max(pin.timer,2.4);
+        else{
+          pin.action='sniff';
+          pin.timer=clamp((Math.abs(pin.x-p.x)-55)/SPEED,0,.2);
+          pin.barked=true;
+        }
+      }
       dog.landing = null;
       dog.endY = dog.target?.y ?? this.bankY(dog.endX);
       dog.dash = .72;
@@ -429,7 +435,6 @@
       const {p, dog} = this;
       const prevX = dog.x, prevY = dog.y;
       dog.scout = decay(dog.scout,dt);
-      dog.refuse=decay(dog.refuse||0,dt);
       const followY = this.bankY(dog.x);
       if (dog.dash) {
         dog.dash = decay(dog.dash, dt);
@@ -604,7 +609,8 @@
           e.timer=.65+this.random()*.35;
         }else if(e.action==='sniff'){
           e.action='soft';
-          e.timer=1.65+this.random()*.55;
+          e.timer=e.barked ? 2.4 : 1.65+this.random()*.55;
+          e.barked=false;
           if(Math.abs(e.x-p.x)<430)this.events.push('sneeze');
         }else if(!close){
           e.action='idle';
@@ -752,7 +758,7 @@
         if(!obstacle && !this.stars[3].taken && Math.abs(x-this.stars[3].x)<165)
           return 'После чиха прыгни на Пыхтю!';
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
-        if(foe?.type==='pin')return 'Подожди, пока Пыхтя чихнёт!';
+        if(foe?.type==='pin')return 'Нажми лапку у Пыхти!';
         if(foe?.type==='cat')return 'Лапка или прыжок на спицу!';
         if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
       }
