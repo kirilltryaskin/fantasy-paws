@@ -271,12 +271,33 @@ paint.ready.then(()=>{
 
 // Cache only in a secure context. Gameplay also works over plain LAN HTTP.
 if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  let controller=navigator.serviceWorker.controller;
+  let pending=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    const previous=controller;
+    controller=navigator.serviceWorker.controller;
+    if(pending || !previous || !controller || previous===controller)return;
+    pending=true;
+    // The first install merely claims the already running page. On updates,
+    // a game, pause or cutscene keeps its state until the player returns home.
+    const refreshMenu=()=>{
+      if(!['loading','home','entry','choose','recordsPage'].includes(mode))return;
+      observer.disconnect();
+      location.reload();
+    };
+    const observer=new MutationObserver(refreshMenu);
+    observer.observe(menu,{attributes:true,childList:true,subtree:true});
+    refreshMenu();
+  });
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
     const check=()=>{
       if(navigator.onLine && !registration.installing && !registration.waiting)
         registration.update().catch(()=>{});
     };
+    if(controller)check();
     window.addEventListener('online',check);
+    window.addEventListener('pageshow',e=>{if(e.persisted)check()});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+    setInterval(()=>{if(!document.hidden && mode==='home')check()},60000);
   }).catch(error=>console.warn('Офлайн-кэш недоступен',error));
 }

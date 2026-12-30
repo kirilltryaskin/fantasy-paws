@@ -21,10 +21,6 @@
       enemies.push({ type, x, home: x, range, y: type === 'cloud' ? 130 : y,
         floor: y, dir: -1, action: "patrol", timer: 0, dead: false, stun: 0, warn: false, bolt: false, phase: 0 });
     };
-    const arc = (x, y = 132) => {
-      for (const i of [-1, 0, 1]) stars.push({x: x + i * 70, y: y + 38 * Math.abs(i), taken: false});
-    };
-
     if (level === 4) {
       // The sheer approach needs Dad. The far side has steps for the way back.
       game.cliffs=[];
@@ -46,10 +42,43 @@
       foe('spike',1960,60);
       foe('blob',3210,64);
       foe('spike',5320,76);
-      for(const [x,y] of [[360,210],[650,125],[1200,66],[1520,146],
-        [2010,144],[2300,128],[2770,70],[3260,132],[3870,63],
-        [4180,143],[4850,127],[5420,196]])stars.push({x,y,taken:false});
-      game.finish=5580;
+      for(const [x,y] of [[650,125],[1200,66],[2770,70],[4850,127]])
+        stars.push({x,y,taken:false});
+      // Sandstone shelves. The middle ledge changes elevation between runs.
+      const ledge=game.random()<.5?244:277;
+      floor(5910,340,235,'rock');
+      floor(6340,360,ledge,'rock');
+      floor(6810,1460);
+      floor(8400,460,249,'rock');
+      floor(8980,1280);
+      log(9250);
+      foe(game.random()<.5?'blob':'spike',7250,50);
+      foe('spike',7890,38);
+      foe('blob',9710,56);
+      // Dad launches Agnes onto the highest shelf above the gorge.
+      cliff(10260);
+      floor(10775,925);
+      for(const [x,y] of [[6300,92],[7890,139],[9290,121],[10330,64]])
+        stars.push({x,y,taken:false});
+
+      // The broken ridge ends in a staircase she can climb on her own.
+      const edge=game.random()<.5?14660:14700;
+      floor(11840,370,270,'rock');
+      floor(12320,360,230,'rock');
+      floor(12790,930);
+      floor(13860,edge-13860);
+      floor(edge,320,252,'rock');
+      floor(edge+320,390,229,'rock');
+      floor(edge+710,210,262,'rock');
+      floor(edge+920,17000-edge-920);
+      log(15860);
+      foe('spike',11200,45);
+      foe('spike',13200,50);
+      foe('blob',14280,52);
+      foe(game.random()<.5?'spike':'blob',16370,60);
+      for(const [x,y] of [[11760,125],[12740,95],[edge+374,87],[15905,119]])
+        stars.push({x,y,taken:false});
+      game.finish=16740;
       return;
     }
     if (level === 3) {
@@ -94,13 +123,64 @@
       floor(4150,150,294,'wool');
       loop(4300);
       loop(4524);
-      floor(4748,1142,294,'wool');
+      floor(4748,2002,294,'wool');
       pin(5100);
-      stars.push({x:454,y:161},{x:684,y:148},{x:908,y:148},
-        {x:1535,y:43},{x:1965,y:154},{x:cat,y:160},
-        {x:3435,y:127},{x:3760,y:102},{x:4090,y:123},
-        {x:4370,y:156},{x:4590,y:156},{x:5100,y:53});
-      game.finish=5590;
+      stars.push({x:908,y:148},{x:1535,y:43,cushion:true},
+        {x:3760,y:102},{x:5100,y:53});
+      // The yarn mill: a short staircase above the kitten, then a river
+      // crossed on three bobbing needles. The middle one changes height.
+      const bank=(x,w,color)=>{
+        floor(x,w,294,'wool');
+        platforms.at(-1).yarn=color;
+      };
+      const kitten=x=>{
+        foe('cat',x,0);
+        enemies.at(-1).action='idle';
+      };
+      const jitter=()=>Math.round((game.random()-.5)*68);
+      kitten(6120);
+      needle(5950,248,222,true);
+      needle(6260,258,165,true);
+      bank(6880,810,1);
+      const spring=7270+jitter();
+      pin(spring);
+      needle(7820,190,262);
+      needle(8130,200,game.random()<.5?240:271);
+      needle(8450,210,268);
+      bank(8780,1080,1);
+      const guard=9200+jitter();
+      kitten(guard);
+      needle(guard-134,295,212,true);
+      bank(9990,670,1);
+      pin(10340);
+      stars.push({x:6400,y:73},{x:spring+113,y:49,cushion:true},
+        {x:8390,y:104},{x:guard,y:121});
+
+      // A folded scarf: use the lower path to distract the kittens, or stay
+      // on top of the folds. Across the stream, two cushions share one bark
+      // cooldown, so wait for a sneeze or use the upper needle to pass.
+      bank(10780,1050,0);
+      needle(11010,250,218,true);
+      needle(11340,275,178,true);
+      kitten(11450);
+      needle(11950,222,266);
+      bank(12290,920,0);
+      const visitor=12680+jitter();
+      if(game.random()<.5)kitten(visitor);
+      else pin(visitor);
+      needle(visitor-138,270,218,true);
+      needle(13330,230,257);
+      bank(13690,302,1);
+      needle(14110,250,265);
+      bank(14490,1010,0);
+      pin(14790);
+      pin(15215);
+      needle(15036,270,217,true);
+      bank(15630,1102,3);
+      kitten(15930);
+      stars.push({x:11470,y:81},{x:visitor,y:118},
+        {x:14903,y:46,cushion:true},{x:15930,y:138});
+      game.finish=16422;
       return;
     }
     if (level === 1) {
@@ -122,11 +202,49 @@
       foe('blob',3530,44);
       foe('spike',4760,48);
       foe('blob',5240,40);
-      arc(800);
-      stars.push({x:1010,y:62},{x:1850,y:130},{x:1970,y:43,launch:1862},
-        {x:2330,y:125},{x:2540,y:62},{x:3202,y:122},
-        {x:3840,y:132},{x:4040,y:80},{x:4290,y:78});
-      game.finish=5440;
+      stars.push({x:1010,y:62},{x:1970,y:43,launch:1862},
+        {x:2540,y:62},{x:4040,y:80});
+
+      // A stepping-stone crossing, then two mushroom hops with a landing
+      // between them. The second mushroom shifts along the river on each attempt.
+      const drift=game.random()<.5?-24:24;
+      floor(5860,260,263);
+      floor(6240,300,247);
+      floor(6670,810);
+      cap(7600);
+      floor(7880,430);
+      cap(8430+drift);
+      floor(8720,1170);
+      floor(10020,950);
+      foe('blob',7100,46);
+      foe('spike',9050,42);
+      log(9480);
+      foe('blob',10490,50);
+      stars.push({x:6180,y:100},{x:7750,y:67},
+        {x:8580+drift,y:68},{x:9640,y:45,launch:9532});
+
+      // The last river winds past a triple canopy, several low islands,
+      // and a pair of swaying stalks with a quiet grove in the middle.
+      cap(11080);
+      cap(11315);
+      cap(11550);
+      floor(11815,1085);
+      floor(13010,325,265);
+      floor(13450,610);
+      const swayingCap=x=>{
+        cap(x);
+        platforms.at(-1).base=276;
+      };
+      swayingCap(14170);
+      floor(14410,710);
+      swayingCap(15240);
+      floor(15480,1140);
+      foe('spike',12310,45);
+      foe(game.random()<.5?'blob':'spike',13760,44);
+      foe('blob',15990,45);
+      stars.push({x:11475,y:74},{x:12955,y:117},
+        {x:14345,y:89},{x:15990,y:134});
+      game.finish=16320;
       return;
     }
     if (level === 2) {
@@ -148,10 +266,40 @@
       foe('cloud',5250);
       foe('spike',5540,42);
       foe('cloud',5810);
-      arc(690,135);
-      stars.push({x:997,y:110},{x:2070,y:126},{x:2390,y:93},{x:2700,y:110},
-        {x:3910,y:120},{x:4220,y:100},{x:4550,y:100},{x:4860,y:105},{x:5550,y:144});
-      game.finish=6000;
+      stars.push({x:690,y:135},{x:2390,y:93},{x:3910,y:120},{x:4860,y:105});
+      // Staircase above the storms. The crest alternates between two heights.
+      const crest=game.random()<.5?227:251;
+      floor(6320,330,259);
+      floor(6770,360,crest);
+      lift(7250,270);
+      floor(7550,1530);
+      lift(9210,264);
+      lift(9520,275);
+      floor(9840,1470);
+      floor(11440,430,255);
+      foe('cloud',7990);
+      foe(game.random()<.5?'blob':'spike',8620,53);
+      foe('spike',10200,48);
+      foe('cloud',10820);
+      stars.push({x:6710,y:87},{x:7500,y:105},{x:9460,y:105},{x:11380,y:126});
+
+      // Slalom between lightning and the moving islands before the tower.
+      const shift=game.random()<.5?-18:18;
+      floor(12000,1620);
+      lift(13740+shift,271);
+      floor(14050,295,250);
+      lift(14460,269);
+      floor(14770,1900);
+      floor(16805,290,252);
+      lift(17220,267);
+      floor(17530,780);
+      foe('cloud',12400);
+      foe('cloud',13130);
+      foe('spike',15140,46);
+      foe('cloud',15740-shift);
+      foe('blob',16280,42);
+      stars.push({x:12790,y:202},{x:13995,y:105},{x:15140,y:198},{x:17160,y:100});
+      game.finish=18000;
       return;
     }
       floor(-300, 2040);
@@ -165,12 +313,42 @@
       foe('blob', 2210, 100);
       foe('blob', 3000);
       foe('spike', 3680, 48);
-      arc(518);
       // A ground jump reaches y≈60. Launch from a log to reach y=43.
-      stars.push({x:1350,y:169}, {x:1422,y:122}, {x:1536,y:43,launch:1422},
-                 {x:2578,y:43,launch:2692}, {x:2692,y:122}, {x:2762,y:169});
-      stars.push({x:3190,y:170}, {x:3260,y:132}, {x:4180,y:43,spring:true});
-      game.finish = 4540;
+      stars.push({x:518,y:132},{x:1536,y:43,launch:1422},
+        {x:2578,y:43,launch:2692},{x:4180,y:43,spring:4020});
+
+      // The brook rises in three grassy steps. The high star follows
+      // whichever end of the clearing has the fallen trunk this time.
+      const trunk=game.random()<.5?6060:6230;
+      floor(4950,290,266);
+      floor(5350,260,246);
+      floor(5740,1240);
+      floor(7110,1670);
+      floor(8890,710);
+      log(trunk);
+      floor(7470,116,230,'mushroom');
+      floor(7675,116,230,'mushroom');
+      foe('blob',6700,40);
+      foe('spike',8250,58);
+      foe('blob',9220,50);
+      stars.push({x:5310,y:102},{x:trunk+158,y:45,launch:trunk+52},
+        {x:7640,y:48,spring:7470},{x:8850,y:118});
+
+      // At the windmill the upper route runs from log to log. A short
+      // raised bank leads to the final sprint across two small ditches.
+      floor(9720,1040);
+      floor(10865,310,268);
+      floor(11300,930);
+      floor(12360,360);
+      floor(12840,1080);
+      log(10050);
+      log(10300);
+      floor(11640,116,230,'mushroom');
+      foe(game.random()<.5?'blob':'spike',11995,40);
+      foe('spike',13210,55);
+      stars.push({x:10212,y:49,launch:10102},{x:11240,y:121},
+        {x:11795,y:48,spring:11640},{x:13210,y:140});
+      game.finish=13620;
 
   }
 
@@ -903,19 +1081,24 @@
           if((this.misses.get(this.activeLoop)||0)>=3)return this.activeLoop.color?'Прыгни в круг!':'Прыгни в сердечко!';
           return 'Продолжи узор!';
         }
-        if(!obstacle && !this.stars[3].taken && Math.abs(x-this.stars[3].x)<165)
+        if(!obstacle && this.stars.some(s=>s.cushion && !s.taken && Math.abs(x-s.x)<165))
           return 'После чиха прыгни на Пыхтю!';
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
         if(foe?.type==='pin')return 'У Пыхти нажми на Клюкву!';
         if(foe?.type==='cat')return 'Позови Клюкву или прыгни на спицу!';
         if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
       }
-      if (this.level===0 && !obstacle && x >= 3800 && x < 4020) return 'Прыгни на гриб!';
-      if (!obstacle && this.stars.some(s=>s.spring && !s.taken) && x>=4020 && x<4360)
-        return x>4148 ? 'Вернись на гриб!' : 'С гриба прыгни вправо!';
-      if (this.level===1 && (obstacle || this.safe.x+this.safe.w-x<160)) {
-        if(this.safe.type==='cap' && !obstacle?.home) return 'Прыгни вправо с гриба!';
-        if(!obstacle?.home) return 'С края прыгни на гриб!';
+      if(this.level===0 && !obstacle){
+        const high=this.stars.find(s=>s.spring && !s.taken && x>=s.spring-220 && x<s.x+180);
+        if(high){
+          if(x<high.spring)return 'Прыгни на гриб!';
+          return x>high.spring+128 ? 'Вернись на гриб!' : 'С гриба прыгни вправо!';
+        }
+      }
+      if(this.level===1 && !obstacle?.home && (obstacle || this.safe.x+this.safe.w-x<160)){
+        if(this.safe.type==='cap')return 'Прыгни вправо с гриба!';
+        const bank=this.banks[this.banks.indexOf(this.safe)+1];
+        if(bank?.type==='cap')return 'С края прыгни на гриб!';
       }
       const high = this.stars.find(s => s.launch && !s.taken && Math.abs(s.launch-x)<200);
       if (!obstacle && high) {

@@ -66,7 +66,7 @@ const wool=(()=>{
     const {x,y,w}=s;
     const left=Math.max(x,Math.floor((cam-60)/192)*192);
     const right=Math.min(x+w,cam+1080);
-    cloth(c,left,y,right-left,122,3);
+    cloth(c,left,y,right-left,122,s.yarn??3);
     // A ribbed hem gives the actual landing edge a single crisp silhouette.
     const rib=new Path2D();
     rib.moveTo(left+4,y+3);rib.lineTo(right-4,y+3);

@@ -103,13 +103,13 @@ const amber=(()=>{
     }
     ctx.save();
     ctx.drawImage(sunset,0,0,844,390);
-    ctx.drawImage(cliffs,-cam*.043,0,1420,245);
+    ctx.drawImage(cliffs,-cam*.014,0,1420,245);
     for(let i=0;i<28;i++){
       const y=231+i*5.7;
       ctx.fillStyle='#fffdc899';
       ctx.fillRect(572+Math.sin(i*53)*i*3+Math.sin(t*2+i)*6,y,10+6*Math.sin(i+t*2),1.1);
     }
-    ctx.drawImage(grove,-cam*.096,0,1420,304);
+    ctx.drawImage(grove,-cam*.033,0,1420,304);
     ctx.lineWidth=1.8;ctx.strokeStyle='#774256';
     for(let i=0;i<3;i++){
       const x=385-cam*.025+i*22+28*Math.sin(t*.36+i*.1),y=77-i*8+4*Math.sin(t+i);

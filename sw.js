@@ -7,16 +7,17 @@ const entries=new Map(self.offlineAssets.map(([file,integrity])=>{
   return [url,{url,integrity,key:url+'?revision='+encodeURIComponent(integrity)}];
 }));
 
-// A changed file gets its own key. The active game keeps using the old keys
-// until every new file has arrived and all tabs using the old game close.
+// Distinct asset URLs bypass stale browser and CDN responses. Keep the
+// current revision intact if even one new asset fails its integrity check.
 async function install(){
   const cache=await caches.open(store);
   await Promise.all([...entries.values()].map(async ({url,key,integrity})=>{
     if(await cache.match(key))return;
-    const response=await fetch(url,{integrity,cache:'no-cache'});
+    const response=await fetch(key,{integrity,cache:'no-store'});
     if(!response.ok)throw Error('Missing game file: '+url);
     await cache.put(key,response);
   }));
+  await self.skipWaiting();
 }
 self.addEventListener('install',event=>event.waitUntil(install()));
 

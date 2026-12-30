@@ -399,10 +399,12 @@ const paint = (() => {
     // Keep the return jump visible to the right of the hearts.
     const lookBack=132*Math.max(0,1-Math.max(0,Math.abs(p.x-2650)-118)/300);
     cam=cover?0:Math.max(0,Math.min(p.x-222-lookBack,g.finish-645));
-    const offset=level===0?550:level===1?258:0;
+    // Scroll each landscape over its full painted width, including the last frame.
+    const progress=cam/Math.max(1,g.finish-645);
+    const offset=level===0?130:level===1?32:0;
     if(level===4)amber.sky(ctx,cam,t);
-    else if(level===3)ctx.drawImage(wool.bg,-cam*.03,0,1012,390);
-    else ctx.drawImage(bg,(cover ? 603 : offset+cam*.033),level*341+3,850,335,0,0,844,390);
+    else if(level===3)ctx.drawImage(wool.bg,-progress*168,0,1012,390);
+    else ctx.drawImage(bg,(cover ? 603 : offset+(bg.naturalWidth-850-offset)*progress),level*341+3,850,335,0,0,844,390);
     if(cover) {
       platform({x:-30,w:940,y:344,type:'ground'});
       sprite(team,poses[1],634,345,210,284);
@@ -413,7 +415,7 @@ const paint = (() => {
     ctx.save();
     ctx.translate(-cam,0);
     if(level===1){
-      for(let i=0;i<62;i++){
+      for(let i=Math.floor(cam/94);i<cam/94+11;i++){
         const x=i*94+Math.sin(i+t)*10;
         if(x<cam-15 || x>cam+859)continue;
         const y=95+Math.sin(i*17)*84+Math.sin(i*9+t*1.6)*12;
