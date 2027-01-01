@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-MNL0twOPjd/AnNAdwTeRC51I7y0T+w/U5yAJtlDDYCU="
+    "sha256-NGaTobSzSGTXwqlhP4HuimxvKv29nnzh906bmr9eA6k="
   ],
   [
     "art/breeze.png",
@@ -53,6 +53,10 @@ self.offlineAssets = [
     "sha256-hk00HQ3jKqsEcd/tPM+pofFosINrwff9eqGAaXaq3LA="
   ],
   [
+    "audio/amber.mp3",
+    "sha256-kDQh2Rh3JeEm4rGLm5uUD4GH3cvI/JUY8ns6buwUoo8="
+  ],
+  [
     "audio/bark.mp3",
     "sha256-xS+aTYrKHIJAFOH259ai8awEmNneIGQ9sRfCHWoa/dM="
   ],
@@ -71,6 +75,14 @@ self.offlineAssets = [
   [
     "audio/drift.mp3",
     "sha256-zKogMwnXh5bbQhgGVzq5HtRPWxVU1N8GuWJyKIpTLbg="
+  ],
+  [
+    "audio/forest.mp3",
+    "sha256-CAbCO+uORa85X+8+Xl07NGGHB2DSNI6fMGURLZ2KYdI="
+  ],
+  [
+    "audio/honey.mp3",
+    "sha256-hzF6iRVuWYw0NUaPXX0TdxbjicrnsqfBW1hF1A3DIyw="
   ],
   [
     "audio/intro.mp3",
@@ -121,12 +133,24 @@ self.offlineAssets = [
     "sha256-De6jk8OdybCx0ez3x7Dwx2mnF0fZheFoJJ27oN6ByJs="
   ],
   [
+    "audio/tower.mp3",
+    "sha256-vH95IGqt6tBtrGODm+zbLwqECVMUW/GNm3RAay8xeg4="
+  ],
+  [
     "audio/tunnel.mp3",
     "sha256-tDChVJLInfVkrNXhhsyHPS0u67x7LWNCMrfpFS2D2eA="
   ],
   [
     "audio/whistle.mp3",
     "sha256-/mDlO0XOXBkdOWFN1BvYT8+u745svbdNYqum2tnpVbM="
+  ],
+  [
+    "audio/wind.mp3",
+    "sha256-Q8Khy709IX0/Ea2YRkt0gW0CQEeeusOMi6q3vrn8IN0="
+  ],
+  [
+    "audio/yarn.mp3",
+    "sha256-EMm8kO9zfno4P8hCeIzfjs6B0McsUTSPGEoBark8+dI="
   ],
   [
     "breeze.js",
@@ -150,7 +174,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-/ydAeymZXHR7Lqdvbm1B1Atwxx9Rtr5wnMs1AJ8z6xQ="
+    "sha256-NWZj6B9RNIV0MtGSb1w0239ayMSr91uqP0M3RVIaHVU="
   ],
   [
     "lettering.js",
@@ -166,11 +190,11 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-IOvAfDhlj0WsAjTQTHrocTWY3w7Br1Ae4whU35c/pZ4="
+    "sha256-9XYXCsxGAi/EUI6jYytaSiU4e7TeG0RHSh+SHrcTQ9Q="
   ],
   [
     "sound.js",
-    "sha256-vIdB/OqaMLDYT5fcehl55oseHq91SW6tTO8nTkkKh3M="
+    "sha256-5ENjvZslK0TO5QDfqL9DjrtNxFB1jHc7jLtdfT2G4kU="
   ],
   [
     "story.js",

@@ -552,7 +552,103 @@ const paint = (() => {
     }
     ctx.restore();
   }
-  function draw(g,t,dt,cover,meeting=0) {
+  // Only the featured actor gets a local clock and a throwaway pose. Physics,
+  // collision volumes, AI timers and the random stream stay on the paused frame.
+  function demonstration(g,e,age){
+    const progress=(a,b)=>Math.max(0,Math.min(1,(age-a)/(b-a)));
+    const ease=(a,b)=>{const u=progress(a,b);return u*u*(3-2*u)};
+    const dir=Math.sign(g.p.x-e.x)||e.dir;
+    const pose={...e,dir,stun:0};
+    const distanceToPlayer=Math.abs(g.p.x-e.x);
+    if(e.type==='blob'||e.type==='spike'||e.type==='cat'){
+      // Keep short demonstrations on this side of logs and gaps.
+      let reach=Math.max(0,Math.min(85,distanceToPlayer-80));
+      for(const b of g.barriers){
+        const edge=dir<0?b.x+b.w:b.x;
+        const distance=(edge-e.x)*dir;
+        if(distance>=0)reach=Math.min(reach,Math.max(0,distance-38));
+      }
+      if(e.type==='cat'){
+        const out=progress(1.05,1.43),back=progress(1.63,2.01);
+        const u=back||out;
+        pose.bound=null;
+        pose.wait=age>.87&&age<1.05?age-.87:0;
+        pose.x+=dir*reach*(out-back);
+        if(u>0&&u<1){
+          pose.bound={age:u,duration:1};
+          pose.y-=4*u*(1-u)*30;
+        }
+        if(back&&back<1)pose.dir=-dir;
+      }else{
+        const spike=e.type==='spike';
+        const travel=ease(1.06,1.5)-ease(1.6,2.06);
+        pose.x+=dir*reach*travel;
+        if(age<1.06)pose.action=spike?'curl':'windup';
+        else if(spike){
+          pose.action='roll';pose.spin=dir*reach*travel/31;
+        }else{
+          if(age<1.5){
+            pose.action='rush';
+            if(e.hop)pose.y-=4*travel*(1-travel)*32;
+          }else if(age<1.6)pose.action='rest';
+          else{
+            pose.action='patrol';pose.dir=-dir;
+            pose.y-=6*Math.abs(Math.sin(travel*2*Math.PI));
+          }
+        }
+      }
+    }else if(e.type==='cloud'){
+      pose.warn=age<1.26;
+      pose.bolt=age>=1.26&&age<1.52;
+      pose.y-=11*(ease(.6,1.24)-ease(1.26,1.45));
+      pose.phase=age;pose.end=1.52;
+    }else if(e.type==='pin'){
+      pose.action=age<1.26?'sniff':'soft';
+    }else if(e.type==='wind'){
+      pose.action=age<1.06?'prepare':age<1.83?'gust':'patrol';
+      pose.x-=dir*13*(ease(1.06,1.38)-ease(1.64,2.04));
+    }else if(e.type==='bee'){
+      if(age<1.06)pose.action='prepare';
+      else if(age<1.84){
+        pose.action=age<1.66?'pour':'stuck';
+        pose.timer=Math.max(0,1.66-age);
+        pose.spill=e.x+34*dir;
+        const fall=progress(1.06,1.66)**3;
+        pose.x+=dir*34*fall;
+        pose.y+=(e.floor-e.y)*fall;
+      }else{
+        const rise=1-ease(1.84,2.3);
+        pose.action='patrol';
+        pose.x+=dir*34*rise;
+        pose.y+=(e.floor-e.y)*rise;
+      }
+    }
+    return pose;
+  }
+
+  function encounter(g,t,e,age){
+    const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+    const amount=smooth(age/.56)*smooth((2.6-age)/.56);
+    const moving=age>=.56&&age<(e.type==='bee'?2.3:2.06);
+    const actor=moving?demonstration(g,e,age):e;
+    const left=g.cameraX();
+    const dy=g.elevation(e.x)-g.elevation(left+281);
+    const x=e.x-left+(Math.sign(g.p.x-e.x)||e.dir)*(e.type==='wind'?79:26);
+    // Keep the entire lightning column / honey drop and its landing in frame.
+    const top=Math.min(e.y,e.floor-(e.type==='bee'?94:0))-93+dy;
+    // Show the storm cloud's expression first, then pull back for the strike.
+    const bottom=e.floor+dy+14-(e.type==='cloud'?(1-smooth((age-.87)/.38))*(e.floor-e.y):0);
+    const zoom=Math.min(2.62,390/(bottom-top));
+    const scale=1+(zoom-1)*amount;
+    const pan=(mid,size)=>amount*Math.min(size*(zoom-1),Math.max(0,mid*zoom-size/2));
+    ctx.save();
+    ctx.translate(-pan(x,844),-pan((top+bottom)/2,390));
+    ctx.scale(scale,scale);
+    draw(g,t,0,false,0,{target:e,actor,time:moving?t+age-.56:t});
+    ctx.restore();
+  }
+
+  function draw(g,t,dt,cover,meeting=0,demo=null) {
     const {p,dog,level}=g;
     cam=cover?0:g.cameraX();
     const entrance=cover?opening.entrance():1;
@@ -632,11 +728,13 @@ const paint = (() => {
     }
     for(const s of g.stars) if(!s.taken && Math.abs(s.x-cam-422)<460 && !(s.spring && s.x-cam>726))
       item('star',s.x,s.y+elevation(s.x)+25+Math.sin(t*3+s.x*.02)*4,60,51);
-    for(const e of g.enemies) if(!e.dead && Math.abs(e.x-cam-422)<500){
+    for(const source of g.enemies) if(!source.dead && Math.abs(source.x-cam-422)<500){
+      const featured=source===demo?.target;
+      const e=featured?demo.actor:source, now=featured?demo.time:t;
       ctx.save();ctx.translate(0,elevation(e.x));
-      if(e.type==='wind'||e.type==='bee')breeze.draw(ctx,g,e,t);
-      else if(e.type==='cat'||e.type==='pin')wool.actor(ctx,e,t,g);
-      else enemy(e,t,p.x);
+      if(e.type==='wind'||e.type==='bee')breeze.draw(ctx,g,e,now);
+      else if(e.type==='cat'||e.type==='pin')wool.actor(ctx,e,now,g);
+      else enemy(e,now,p.x);
       ctx.restore();
     }
     if(g.cuddling){ctx.restore();return}
@@ -876,5 +974,5 @@ const paint = (() => {
   let decoded=0;
   const assets=[...images.map(i=>i.decode()),wind.ready,honey.ready,breeze.ready];
   const ready=Promise.all(assets.map(asset=>asset.then(()=>opening.progress(++decoded/assets.length))));
-  return {draw,burst,story,retry,meet,ending,dogPortrait,ready};
+  return {draw,burst,story,retry,meet,encounter,ending,dogPortrait,ready};
 })();

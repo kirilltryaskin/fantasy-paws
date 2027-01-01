@@ -1,33 +1,70 @@
 'use strict';
 // Buffer whole clips so looping works offline without HTTP range requests.
 const sound = (() => {
-  let context, music, musicGain, noise, enabled=true, playing=false;
+  let context, music, pending, noise, enabled=true, playing=false;
+  const themes=['meadow','forest','tower','yarn','amber','wind','honey'];
+  let theme=themes[0];
   let lastStar=-1, chain=0, stepAt=0, effects;
   const motionState=new WeakMap();
   const active=new Set();
   const clips={};
-  function musicLevel(){
-    if(!musicGain)return;
-    const gain=musicGain.gain;
-    gain.cancelScheduledValues(context.currentTime);
-    gain.setTargetAtTime(enabled && playing ? .21 : 0,context.currentTime,.045);
+  async function decode(name,signal){
+    const response=await fetch('audio/'+name+'.mp3',{signal});
+    if(!response.ok)throw Error(response.status);
+    return context.decodeAudioData(await response.arrayBuffer());
   }
   async function load(name){
+    try{clips[name]=await decode(name)}
+    catch(error){console.warn('Звук недоступен',name,error)}
+  }
+  function musicLevel(){
+    if(!context)return;
+    const audible=enabled && playing;
+    if(!music){
+      if(audible && !pending)loadMusic(theme);
+      return;
+    }
+    const gain=music.output.gain;
+    gain.cancelScheduledValues(context.currentTime);
+    gain.setTargetAtTime(audible ? .21 : 0,context.currentTime,.045);
+  }
+  async function loadMusic(name){
+    const request=pending=new AbortController();
     try{
-      const response=await fetch('audio/'+name+'.mp3');
-      if(!response.ok)throw Error(response.status);
-      clips[name]=await context.decodeAudioData(await response.arrayBuffer());
-      if(name==='meadow'){
-        music=context.createBufferSource();
-        music.buffer=clips.meadow;
-        music.loop=true;
-        musicGain=context.createGain();
-        musicGain.gain.value=0;
-        music.connect(musicGain).connect(context.destination);
-        music.start();
-        musicLevel();
-      }
-    }catch(error){console.warn('Звук недоступен',name,error)}
+      const buffer=await decode(name,request.signal);
+      // Changing chapters can also happen while decodeAudioData is running.
+      if(request.signal.aborted)return;
+      const source=context.createBufferSource(),output=context.createGain();
+      source.buffer=buffer;
+      source.loop=true;
+      output.gain.value=0;
+      source.connect(output).connect(context.destination);
+      source.onended=()=>{source.disconnect();output.disconnect()};
+      source.start();
+      music={source,output};
+      musicLevel();
+    }catch(error){
+      if(request.signal.aborted)return;
+      console.warn('Музыка недоступна',name,error);
+      if(name!==themes[0])loadMusic(themes[0]);
+    }finally{
+      if(pending===request)pending=null;
+    }
+  }
+  function setLevel(index){
+    const next=themes[index]||themes[0];
+    if(next===theme)return;
+    theme=next;
+    pending?.abort();
+    pending=null;
+    if(music){
+      const now=context.currentTime,gain=music.output.gain;
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(0,now,.03);
+      music.source.stop(now+.18);
+      music=null;
+    }
+    musicLevel();
   }
   function unlock(){
     if(!window.AudioContext)return;
@@ -38,7 +75,8 @@ const sound = (() => {
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
       effects=context.createGain();
       effects.connect(context.destination);
-      for(const name of ['whistle','clap','snap','bell','kiss','bark','meadow','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
+      musicLevel();
+      for(const name of ['whistle','clap','snap','bell','kiss','bark','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
     if(context.state==='suspended')context.resume().catch(()=>{});
   }
@@ -232,7 +270,7 @@ const sound = (() => {
       case 'run':sample('sneakers',.19,1.08,0,0,.14);break;
     }
   }
-  return {unlock,effect,motion,
+  return {unlock,effect,motion,setLevel,
     setPlaying(value){
       if(!value && playing)for(const src of active)src.stop();
       playing=value;musicLevel();

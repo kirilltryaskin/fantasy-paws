@@ -196,6 +196,44 @@ skip.innerHTML=icon('play')+icon('play');
 let film=null, arrived=false;
 const retrySounds=[[.68,'wipe'],[1.18,'wipe'],[1.68,'wipe'],
   [2.9,'run'],[3.09,'run'],[3.26,'run'],[3.43,'run'],[3.60,'run']];
+// A discovery belongs to the species, even when it appears on another route.
+const introductions={
+  blob:[[1.06,'rush']], spike:[[1.06,'rollAway']], cloud:[[1.26,'thunder']],
+  pin:[[.83,'inhale'],[1.26,'sneeze']], cat:[[.9,'meow'],[1.15,'patter']],
+  wind:[[1.06,'rush']], bee:[[1.06,'drizzle'],[1.66,'plop']]
+};
+const seen=new Set(), species=Object.keys(introductions);
+for(const type of species){
+  try{if(storage?.getItem('met.'+type))seen.add(type)}catch{}
+}
+function introduce(){
+  const {p,dog}=game;
+  if(seen.size===species.length || game.status!=='play' ||
+     !p.ground || !p.vx || game.recoil || game.invuln || game.question || game.weave ||
+     game.canChoose || game.dad || dog.dash || dog.chasing || game.jumpBuffer)return;
+  const cam=game.cameraX();
+  let target,nearest=455;
+  for(const e of game.enemies){
+    if(e.dead)continue;
+    const dx=(e.x-p.x)*p.dir;
+    // Keep the controls if a closer threat already needs the player's attention.
+    if(Math.abs(dx)<145 && !e.stun)return;
+    if(!introductions[e.type] || seen.has(e.type) || e.stun || e.bolt || e.action==='pour' || e.action==='stuck' || e.action==='gust' ||
+       dx<160 || dx>nearest || e.x-cam<80 || e.x-cam>764)continue;
+    target=e;nearest=dx;
+  }
+  if(!target)return;
+  const type=target.type;
+  feedback.stop();
+  clearInput();
+  menu.hidden=hud.hidden=$('#sound').hidden=true;
+  mode='story';skip.hidden=false;
+  film={type:'encounter',target,t:0,duration:2.6,sounds:introductions[type],done(){
+    seen.add(type);
+    try{storage?.setItem('met.'+type,'1')}catch{}
+    resume();
+  }};
+}
 function scene(type,done){
   cancelAnimationFrame(anim);
   clearInput();
@@ -218,6 +256,7 @@ function endScene(){
 skip.onclick=endScene;
 function start(index){
   if(!canStart(records,index))return choose(false);
+  sound.setLevel(index);
   if(index===3 && !arrived)return scene('fall',()=>start(3));
   game=new Game(index);time=0;elapsed=0;resume();
 }
@@ -341,6 +380,7 @@ function frame(now){
     const before=film.t;
     film.t=Math.min(film.duration,film.t+dt);
     if(film.type==='retry')paint.retry(game,film.t);
+    else if(film.type==='encounter')paint.encounter(game,time,film.target,film.t);
     else if(film.type==='meet')paint.meet(game,time,film.t,dt);
     else paint.story(film,game);
     for(const [at,key] of film.sounds){
@@ -366,6 +406,7 @@ function frame(now){
     time+=dt;
     paint.draw(game,time,dt,mode==='home');
     if(game.status!=='play')finish();
+    else if(mode==='play')introduce();
   }
   requestAnimationFrame(frame);
 }
