@@ -92,9 +92,19 @@ const opening=(()=>{
   theme.preload='auto';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const direct=['#sky','#forest','#meadow','#yarn','#amber','#wind','#honey','#result'].includes(location.hash);
-  let ready=false,finished=false,started=false,timer,fade,arrival;
+  let ready=false,finished=false,started=false,enabled=true,timer,fade,arrival;
+  const audioChanged=()=>document.dispatchEvent(new Event('gameaudiochange'));
+  for(const event of ['playing','pause','ended'])theme.addEventListener(event,audioChanged);
+  function play(){
+    if(!enabled || direct || finished || document.hidden)return;
+    if(!started){start();return}
+    if(theme.paused){
+      theme.volume=.63;
+      theme.play().catch(audioChanged);
+    }
+  }
   function show(){
-    if(!finished)return;
+    if(!finished || !studio.isConnected)return;
     if(!ready){progress.hidden=false;return}
     studio.remove();
     stage.classList.remove('opening');
@@ -102,6 +112,7 @@ const opening=(()=>{
       arrival=performance.now();
       stage.classList.add('premiere');
     }
+    stage.dispatchEvent(new Event('studioend'));
   }
   function finish(){
     clearTimeout(timer);
@@ -113,8 +124,7 @@ const opening=(()=>{
     started=true;
     // Close the iris only if the menu can replace the film immediately.
     studio.classList.add('rolling');
-    theme.volume=.63;
-    theme.play().catch(()=>{});
+    play();
     if(reduced)timer=setTimeout(finish,450);
     else timer=setTimeout(()=>{
       if(ready)studio.classList.add('loaded');
@@ -123,10 +133,12 @@ const opening=(()=>{
   }
   function stop(){
     if(theme.paused||!theme.currentTime){theme.pause();return}
-    clearInterval(fade);
+    if(fade!==undefined)return;
+    let volume=theme.volume;
     fade=setInterval(()=>{
-      theme.volume=Math.max(0,theme.volume-.06);
-      if(!theme.volume){clearInterval(fade);theme.pause()}
+      volume=Math.max(0,volume-.06);
+      theme.volume=volume;
+      if(!volume){clearInterval(fade);fade=undefined;theme.pause()}
     },25);
   }
   if(!direct){
@@ -137,19 +149,23 @@ const opening=(()=>{
       stop();
       finish();
     };
-    // A gesture can unlock audio, but it never gates the film or the menu.
-    roll.onclick=()=>{
-      if(!finished && theme.paused)theme.play().catch(()=>{});
-    };
     requestAnimationFrame(()=>requestAnimationFrame(start));
     skip.onclick=skipFilm;
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden && !theme.paused)theme.pause();
-      else if(!document.hidden && started && !finished)theme.play().catch(()=>{});
+      else play();
     });
   }
   return {
-    stop,
+    play,stop,
+    get showing(){return studio.isConnected},
+    get audible(){return enabled && !theme.paused && !theme.ended},
+    setEnabled(value){
+      enabled=value;
+      roll.disabled=!value;
+      if(value)play();
+      else{clearInterval(fade);fade=undefined;theme.pause()}
+    },
     entrance:()=>arrival===undefined?1:Math.min(1,(performance.now()-arrival)/1850),
     progress(f){
       progress.firstElementChild.style.transform='scaleX('+f+')';

@@ -398,7 +398,10 @@
       game.finish=18000;
       return;
     }
-      floor(-300, 2040);
+      // Learn to clear a log and two short ditches before meeting a foe.
+      floor(-300, 1200);
+      floor(1000, 160);
+      floor(1260, 480);
       floor(1840, 1370);
       floor(3310, 1530);
       floor(4020, 116, 230, "mushroom");
@@ -406,7 +409,6 @@
       log(1370);
       log(2640);
       log(4490);
-      foe('blob', 970);
       foe('blob', 2210, 100);
       foe('blob', 3000);
       foe('spike', 3680, 48);

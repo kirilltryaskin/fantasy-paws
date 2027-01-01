@@ -10,20 +10,53 @@ if(version){
 }
 const portrait=matchMedia('(orientation:portrait)');
 let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
-try { storage=window.localStorage; } catch {}
+try { storage=window.localStorage;muted=storage.getItem('agnesSoundMuted')==='true'; } catch {}
 const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек','Янтарные скалы','Буквы на ветру','Медовая переправа'];
 const records=levels.map((_,i)=>readRecords(storage,i));
 const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
 const pressed=new Map(), taps=new Set();
 
 const {unlock,effect}=sound;
+const soundButton=$('#sound');
+const menuHasMusic=()=>mode==='home'||mode==='choose'||mode==='recordsPage';
+const soundOn=()=>!muted && (opening.audible || (!opening.showing && sound.running));
 function soundIcon(){
-  $('#sound').innerHTML='<svg viewBox="0 0 32 32"><path d="M2 11h6L17 4v24l-9-7H2Z"/><path stroke="currentColor" fill="none" stroke-width="3" d="'+
-    (muted?'M21 11l9 10m0-10-9 10':'M21 10q6 6 0 12M25 5q10 11 0 22')+'"/></svg>';
-  $('#sound').setAttribute('aria-pressed',String(!muted));
+  const enabled=soundOn();
+  if(soundButton.getAttribute('aria-pressed')===String(enabled))return;
+  soundButton.innerHTML='<svg viewBox="0 0 32 32"><path d="M2 11h6L17 4v24l-9-7H2Z"/><path stroke="currentColor" fill="none" stroke-width="3" d="'+
+    (enabled?'M21 10q6 6 0 12M25 5q10 11 0 22':'M21 11l9 10m0-10-9 10')+'"/></svg>';
+  soundButton.setAttribute('aria-pressed',String(enabled));
+  soundButton.title=enabled?'Выключить звук':'Включить звук';
 }
+function menuMusic(){
+  const play=menuHasMusic() && !opening.showing && !document.hidden;
+  if(play)sound.setLevel(0);
+  sound.setPlaying(play);
+  if(play && !muted)unlock(false);
+  soundIcon();
+}
+document.addEventListener('gameaudiochange',()=>{
+  if(menuHasMusic() && !opening.showing && sound.musicPlaying)opening.stop();
+  soundIcon();
+});
+$('main').addEventListener('studioend',menuMusic);
+document.addEventListener('visibilitychange',()=>{if(menuHasMusic())menuMusic()});
+sound.setEnabled(!muted);
+if(muted)opening.setEnabled(false);
 soundIcon();
-$('#sound').onclick=()=>{muted=!muted;if(muted)opening.stop();sound.setEnabled(!muted);soundIcon();unlock();effect('star')};
+soundButton.onclick=()=>{
+  muted=soundOn();
+  try{storage?.setItem('agnesSoundMuted',String(muted))}catch{}
+  sound.setEnabled(!muted);
+  opening.setEnabled(!muted);
+  if(!muted){unlock();effect('star')}
+  soundIcon();
+};
+document.addEventListener('click',event=>{
+  if(!event.isTrusted || muted || event.target.closest('#sound'))return;
+  opening.play();
+  unlock();
+});
 // Puzzle targets live on the canvas. In portrait the stage is rotated clockwise.
 let gesture=null;
 function hitItem(e){
@@ -127,8 +160,8 @@ function page(state,title,content,actions){
   cancelAnimationFrame(anim);
   clearInput();
   if(mode==='play')feedback.stop();
-  sound.setPlaying(false);
-  mode=state;hud.hidden=true;menu.hidden=false;$('#sound').hidden=false;
+  mode=state;hud.hidden=true;menu.hidden=false;soundButton.hidden=false;
+  menuMusic();
   menu.className=state;
   book.innerHTML=(title?'<div class="banner">'+ink(title,{color:cream,playful:true,weight:.195})+'</div>':'')+content+'<div class="actions"></div>';
   for(const [label,symbol,action,major] of actions){
@@ -256,6 +289,7 @@ function endScene(){
 skip.onclick=endScene;
 function start(index){
   if(!canStart(records,index))return choose(false);
+  opening.stop();
   sound.setLevel(index);
   if(index===3 && !arrived)return scene('fall',()=>start(3));
   game=new Game(index);time=0;elapsed=0;resume();
@@ -414,9 +448,9 @@ window.addEventListener("hashchange",()=>location.reload());
 paint.ready.then(()=>{
   paint.dogPortrait(paw.firstElementChild);
   dadArt.portrait(dadButton.firstElementChild.getContext('2d'),72,72,72);
-  home();
-  opening.ready();
   const level=['#meadow','#forest','#sky','#yarn','#amber','#wind','#honey'].indexOf(location.hash);
+  if(level<0)home();
+  opening.ready();
   if(level>=0 && !canStart(records,level)){
     paint.draw(game,0,0,true);
     choose(false);

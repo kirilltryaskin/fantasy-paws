@@ -119,7 +119,8 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 #yarnChoice button{width:47%;height:100%;background:transparent}
 
 /* The studio slate is independent of the level textures. */
-.opening canvas,.opening #menu,.opening #sound{visibility:hidden}
+.opening canvas,.opening #menu{visibility:hidden}
+.opening #sound{z-index:1}
 #studio{background:radial-gradient(ellipse at 50% 41%,#276571,#12364a 50%,#08172c 90%);overflow:hidden}
 #roll{width:100%;height:100%;background:none;transform:none}
 #studio .movie{width:100%;height:100%;fill:none}

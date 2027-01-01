@@ -1,13 +1,14 @@
 'use strict';
 // Buffer whole clips so looping works offline without HTTP range requests.
 const sound = (() => {
-  let context, music, pending, noise, enabled=true, playing=false;
+  let context, music, pending, noise, enabled=true, playing=false, effectsRequested=false;
   const themes=['meadow','forest','tower','yarn','amber','wind','honey'];
   let theme=themes[0];
   let lastStar=-1, chain=0, stepAt=0, effects;
   const motionState=new WeakMap();
   const active=new Set();
   const clips={};
+  const audioChanged=()=>document.dispatchEvent(new Event('gameaudiochange'));
   async function decode(name,signal){
     const response=await fetch('audio/'+name+'.mp3',{signal});
     if(!response.ok)throw Error(response.status);
@@ -18,7 +19,7 @@ const sound = (() => {
     catch(error){console.warn('Звук недоступен',name,error)}
   }
   function musicLevel(){
-    if(!context)return;
+    if(context?.state!=='running')return;
     const audible=enabled && playing;
     if(!music){
       if(audible && !pending)loadMusic(theme);
@@ -43,6 +44,7 @@ const sound = (() => {
       source.start();
       music={source,output};
       musicLevel();
+      audioChanged();
     }catch(error){
       if(request.signal.aborted)return;
       console.warn('Музыка недоступна',name,error);
@@ -66,19 +68,27 @@ const sound = (() => {
     }
     musicLevel();
   }
-  function unlock(){
+  function unlock(withEffects=true){
     if(!window.AudioContext)return;
     if(!context){
       context=new AudioContext();
+      context.addEventListener('statechange',()=>{
+        musicLevel();
+        audioChanged();
+      });
       noise=context.createBuffer(1,Math.ceil(context.sampleRate*.25),context.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
       effects=context.createGain();
       effects.connect(context.destination);
+      effects.gain.value=enabled?1:0;
       musicLevel();
+    }
+    if(withEffects && !effectsRequested){
+      effectsRequested=true;
       for(const name of ['whistle','clap','snap','bell','kiss','bark','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
     }
-    if(context.state==='suspended')context.resume().catch(()=>{});
+    if(withEffects && context.state!=='running')context.resume().catch(()=>{});
   }
   function envelope(source,volume,start,duration){
     const gain=context.createGain();
@@ -271,6 +281,8 @@ const sound = (() => {
     }
   }
   return {unlock,effect,motion,setLevel,
+    get running(){return context?.state==='running'},
+    get musicPlaying(){return enabled && playing && !!music && context?.state==='running'},
     setPlaying(value){
       if(!value && playing)for(const src of active)src.stop();
       playing=value;musicLevel();
