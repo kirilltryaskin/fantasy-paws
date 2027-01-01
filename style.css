@@ -130,12 +130,9 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 #loadLine i{display:block;height:100%;background:#ffc555;transform:scaleX(0);transform-origin:left;border-radius:8px;transition:transform .2s}
 @media(prefers-reduced-motion:no-preference){
   #studio .glint{animation:glint 2.8s ease-in-out infinite;transform-origin:0 0}
-  #studio:not(.rolling) #clack{animation:ready 1.8s ease-in-out infinite}
-  #studio:not(.rolling) #pup{animation:peek 2.6s ease-in-out infinite}
   .rolling #clack{animation:snap 2.38s both}
   .rolling #halo,.rolling #director{transition:transform .72s .24s;transform:none}
   .rolling #pup{animation:direct 1.42s both}
-  .rolling #cue{opacity:0;transition:opacity .15s}
   .rolling #brand{transform-origin:0 270px;animation:stamp .48s 2.09s both}
   .rolling #production{transform-origin:0 336px;animation:stamp .41s 2.47s both}
   .rolling #openEye{animation:blink .32s 3.18s}
@@ -144,11 +141,9 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
   .premiere #menu.home .logo{animation:logoIn .88s .21s both}
   .premiere #menu.home .subtitle{animation:ribbon .6s 1.03s both}
   .premiere #menu.home .actions{animation:appear .5s 1.45s both}
-  .rolling.loaded{animation:irisOut .53s 4.12s both}
+  .rolling.loaded{animation:irisOut .53s both}
   .premiere canvas{animation:dawn .55s both}
   @keyframes irisOut{from{clip-path:circle(74% at 50% 45%)}to{clip-path:circle(0% at 50% 45%)}}
-  @keyframes peek{0%,100%{transform:translateY(46px) scale(.84)}55%{transform:translateY(41px) scale(.84)}}
-  @keyframes ready{0%,65%,100%{transform:rotate(-12deg)}80%{transform:rotate(-7deg)}}
   @keyframes glint{0%,100%{opacity:.55;transform:scale(.62)}50%{opacity:1;transform:scale(1)}}
   @keyframes direct{0%,36%{transform:translateY(46px) scale(.84)}75%{transform:translateY(-5px) rotate(5deg)}100%{transform:none}}
   @keyframes snap{0%{transform:rotate(-12deg)}43%,78%{transform:rotate(-7deg)}83%{transform:rotate(-12deg)}89%,100%{transform:none}93%{transform:rotate(-2deg)}}
@@ -162,7 +157,6 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
 }
 @media(prefers-reduced-motion:reduce){
   .rolling #director,.rolling #pup,.rolling #halo,.rolling #clack{transform:none}
-  .rolling #cue{opacity:0}
   .rolling #brand{opacity:1}
 }
 

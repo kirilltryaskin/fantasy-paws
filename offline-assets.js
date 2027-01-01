@@ -162,7 +162,7 @@ self.offlineAssets = [
   ],
   [
     "opening.js",
-    "sha256-wPcuaIemaDaPkDd6Rh2EcYgziaEMkq7NHRBJ2+hAO/0="
+    "sha256-2YHdFPXDhajVPIfnh4r2XfqJ+NONZUkBhJtelDlHsQ4="
   ],
   [
     "render.js",
@@ -178,7 +178,7 @@ self.offlineAssets = [
   ],
   [
     "style.css",
-    "sha256-5j2SDdNldtXK1CarbfiK7weM7PEIt+pOLjz5ZIRVCQc="
+    "sha256-zFIwq7hBlLK9sVNz+x29tf7aNMQQQASkxjVZsOz54lA="
   ],
   [
     "wind.js",

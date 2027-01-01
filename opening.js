@@ -19,7 +19,7 @@ const opening=(()=>{
   const stars=[[178,119,9],[289,72,16],[264,170,7],[587,163,9],[561,57,9],[634,101,17],[711,229,9],[126,274,12],[221,321,7],[605,337,6]];
   const stripes=Array.from({length:8},(_,i)=>`<path d="M${i*28-111} 1l14 15h14l-14-15Z"/>`).join('');
   const paw='<path d="M-19 0Q-19-14-4-15Q13-18 18-6C26 12 13 16 7 11Q-1 17-7 12Q-21 16-19 0Z" fill="#ffefca"/><path d="M-7 11Q-10 5-7 1M7 11Q4 5 7 2" stroke-width="2.4" fill="none"/>';
-  studio.innerHTML=`<button id="roll" aria-label="Нажми на хлопушку">
+  studio.innerHTML=`<button id="roll" aria-label="Включить музыку заставки">
     <svg class="movie" viewBox="0 0 844 390" xmlns="http://www.w3.org/2000/svg" fill="none">
       <defs>
         <radialGradient id="sun"><stop stop-color="#fff5a8"/><stop offset="1" stop-color="#ffa238"/></radialGradient>
@@ -81,7 +81,6 @@ const opening=(()=>{
             ${type('ПРОДАКШНС',-146,317,292,37,gold,.23)}
           </g>
         </g>
-        <g id="cue">${type('Нажми на хлопушку',-155,304,310,31,cream,.18)}</g>
       </g>
     </svg>
     <span id="loadLine" role="progressbar" aria-label="Загрузка" aria-valuenow="0"><i></i></span>
@@ -112,15 +111,18 @@ const opening=(()=>{
   function start(){
     if(started||finished)return;
     started=true;
-    roll.setAttribute('aria-label','Перейти к игре');
-    if(ready)studio.classList.add('loaded');
+    // Close the iris only if the menu can replace the film immediately.
     studio.classList.add('rolling');
     theme.volume=.63;
     theme.play().catch(()=>{});
-    timer=setTimeout(finish,reduced?450:4650);
+    if(reduced)timer=setTimeout(finish,450);
+    else timer=setTimeout(()=>{
+      if(ready)studio.classList.add('loaded');
+      timer=setTimeout(finish,530);
+    },4120);
   }
   function stop(){
-    if(theme.paused)return;
+    if(theme.paused||!theme.currentTime){theme.pause();return}
     clearInterval(fade);
     fade=setInterval(()=>{
       theme.volume=Math.max(0,theme.volume-.06);
@@ -135,7 +137,11 @@ const opening=(()=>{
       stop();
       finish();
     };
-    roll.onclick=()=>started?skipFilm():start();
+    // A gesture can unlock audio, but it never gates the film or the menu.
+    roll.onclick=()=>{
+      if(!finished && theme.paused)theme.play().catch(()=>{});
+    };
+    requestAnimationFrame(()=>requestAnimationFrame(start));
     skip.onclick=skipFilm;
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden && !theme.paused)theme.pause();
@@ -150,6 +156,6 @@ const opening=(()=>{
       progress.setAttribute('aria-valuenow',Math.round(f*100));
     },
     ready(){ready=true;progress.hidden=true;show()},
-    fail(){clearTimeout(timer);studio.remove();stage.classList.remove('opening');stop()}
+    fail(){finished=true;clearTimeout(timer);studio.remove();stage.classList.remove('opening');stop()}
   };
 })();
