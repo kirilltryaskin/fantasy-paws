@@ -378,17 +378,31 @@ paint.ready.then(()=>{
 
 // Cache only in a secure context. Gameplay also works over plain LAN HTTP.
 if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  const inMenu=()=>['loading','home','entry','choose','recordsPage'].includes(mode);
   let controller=navigator.serviceWorker.controller;
   let pending=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  navigator.serviceWorker.addEventListener('controllerchange',async()=>{
     const previous=controller;
     controller=navigator.serviceWorker.controller;
-    if(pending || !previous || !controller || previous===controller)return;
+    if(pending || !controller || previous===controller)return;
+    if(!previous){
+      // A stale HTTP-cached page may be claimed by a newer first installation.
+      const page=document.querySelector('meta[name="game-version"]')?.content;
+      if(!page)return;
+      const active=controller;
+      const channel=new MessageChannel();
+      const version=await new Promise(resolve=>{
+        const timeout=setTimeout(()=>resolve(null),3000);
+        channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data)};
+        active.postMessage('game-version',[channel.port2]);
+      });
+      channel.port1.close();
+      if(!version || version===page || active!==controller || pending)return;
+    }
     pending=true;
-    // The first install merely claims the already running page. On updates,
-    // a game, pause or cutscene keeps its state until the player returns home.
+    // A game, pause or cutscene keeps its state until the player returns home.
     const refreshMenu=()=>{
-      if(!['loading','home','entry','choose','recordsPage'].includes(mode))return;
+      if(!inMenu())return;
       observer.disconnect();
       location.reload();
     };
@@ -397,14 +411,16 @@ if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' i
     refreshMenu();
   });
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    let checking=false;
     const check=()=>{
-      if(navigator.onLine && !registration.installing && !registration.waiting)
-        registration.update().catch(()=>{});
+      if(checking || !navigator.onLine || registration.installing || registration.waiting)return;
+      checking=true;
+      registration.update().catch(()=>{}).finally(()=>{checking=false});
     };
     if(controller)check();
     window.addEventListener('online',check);
     window.addEventListener('pageshow',e=>{if(e.persisted)check()});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-    setInterval(()=>{if(!document.hidden && mode==='home')check()},60000);
+    setInterval(()=>{if(!document.hidden && inMenu())check()},60000);
   }).catch(error=>console.warn('Офлайн-кэш недоступен',error));
 }

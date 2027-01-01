@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-se9H0pGAvr0R3wE1JpYc+V4vyfdegeQmO1KN8uZutlU="
+    "sha256-5lfAO5h20oZ8SvQ5uLPFBGcWPGQDH6uM4oC2u49q/40="
   ],
   [
     "art/breeze.png",
@@ -150,7 +150,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-G2T/tzMYq1Vu2MWaKkbkh6xGDCq28VBxRy6n1g8l82Q="
+    "sha256-9cxchNm9ntEIDyzOgrVXsyrHOTytQ5WmgO800vm/bX4="
   ],
   [
     "lettering.js",
