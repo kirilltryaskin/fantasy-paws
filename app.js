@@ -231,9 +231,9 @@ const retrySounds=[[.68,'wipe'],[1.18,'wipe'],[1.68,'wipe'],
   [2.9,'run'],[3.09,'run'],[3.26,'run'],[3.43,'run'],[3.60,'run']];
 // A discovery belongs to the species, even when it appears on another route.
 const introductions={
-  blob:[[1.06,'rush']], spike:[[1.06,'rollAway']], cloud:[[1.26,'thunder']],
+  blob:[[1.06,'blobRush']], spike:[[1.06,'rollAway']], cloud:[[1.26,'thunder']],
   pin:[[.83,'inhale'],[1.26,'sneeze']], cat:[[.9,'meow'],[1.15,'patter']],
-  wind:[[1.06,'rush']], bee:[[1.06,'drizzle'],[1.66,'plop']]
+  wind:[[.56,'windInhale'],[1.06,'windGust']], bee:[[1.06,'honeyPour'],[1.66,'honeyPlop']]
 };
 const seen=new Set(), species=Object.keys(introductions);
 for(const type of species){

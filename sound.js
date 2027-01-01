@@ -1,4 +1,15 @@
 'use strict';
+// У каждого противника своя запись. События и варианты описаны в docs/enemy-audio.md.
+const enemyClips={
+  blob:'rush',       // Ворчун — низкий рывок
+  spike:'roll',      // Колючка — перекат иголок
+  cloud:'thunder',   // Туча — гром при разряде
+  pin:'sneeze',      // Пыхтя — вдох и чих
+  cat:'cat-meow',    // Путаник — мяуканье перед прыжком
+  wind:'wind-gust',  // Вжух — свист порыва
+  bee:'bee-dive'     // Жужа — жужжание в выпаде
+};
+
 // Buffer whole clips so looping works offline without HTTP range requests.
 const sound = (() => {
   let context, music, pending, noise, enabled=true, playing=false, effectsRequested=false;
@@ -86,7 +97,7 @@ const sound = (() => {
     }
     if(withEffects && !effectsRequested){
       effectsRequested=true;
-      for(const name of ['whistle','clap','snap','bell','kiss','bark','thunder','roll','rush','paws','boots','drift','sneakers','needles','tunnel','puppy','sneeze'])load(name);
+      for(const name of ['whistle','clap','snap','bell','kiss','bark','paws','boots','drift','sneakers','needles','tunnel','puppy',...Object.values(enemyClips)])load(name);
     }
     if(withEffects && context.state!=='running')context.resume().catch(()=>{});
   }
@@ -200,8 +211,8 @@ const sound = (() => {
         if(m.bob!==undefined && m.bob!==bob && !e.bolt)sample('drift',.085*volume,.62);
         m.bob=bob;
       }else if(e.action==='roll'){
-        if(!m.roll && clips.roll){
-          m.roll=sample('roll',.52*volume,.47/Math.max(.35,e.timer));
+        if(!m.roll && clips[enemyClips.spike]){
+          m.roll=sample(enemyClips.spike,.52*volume,.47/Math.max(.35,e.timer));
           slide(171,65,.2,.04*volume);
         }
       }else if(e.action==='patrol'||e.action==='chase'){
@@ -222,7 +233,7 @@ const sound = (() => {
     const now=context.currentTime;
     switch(name){
       case 'needles':sample('needles',.42);break;
-      case 'rollAway':sample('roll',.38,.8);break;
+      case 'rollAway':sample(enemyClips.spike,.38,.8);break;
       case 'patter':sample('paws',.23);break;
       case 'plop':slide(360,85,.18,.1);rustle(740,.2,.24);break;
       case 'barkBelow':sample('bark',.31,.76);break;
@@ -236,10 +247,10 @@ const sound = (() => {
       case 'unravel':sample('roll',.34,1.32);slide(360,145,.31,.069);break;
       // The clip contains two separate sounds. Trigger the burst on the
       // same frame as the retracting pins, including an early bark.
-      case 'inhale':sample('sneeze',.38,1,0,.035,.205);break;
-      case 'sneeze':sample('sneeze',.5,1,0,.465);break;
+      case 'inhale':sample(enemyClips.pin,.38,1,0,.035,.205);break;
+      case 'sneeze':sample(enemyClips.pin,.5,1,0,.465);break;
       case 'refuse':sample('bark',.23,1.2,0,0,.25);break;
-      case 'meow':sample('roll',.29,1.3);rustle(1750,.19,.15);break;
+      case 'meow':sample(enemyClips.cat,.37,1.08);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
       case 'dad':
@@ -264,13 +275,29 @@ const sound = (() => {
       }
       case 'hop':slide(155,430,.16,.071,0,'triangle');break;
       case 'thunder':
-        sample('thunder',.87,.91);
+        sample(enemyClips.cloud,.87,.91);
         rustle(3700,.085,.29);
         rustle(490,.24,.58);
         slide(173,46,.42,.16,0,'triangle');
         slide(99,43,.4,.085,.14,'triangle');
         break;
-      case 'rush':sample('rush',.44,.95);rustle(2400,.22,.11);break;
+      case 'blobRush':
+        sample(enemyClips.blob,.42,.86);
+        slide(185,69,.23,.09,0,'triangle');
+        break;
+      case 'windInhale':rustle(1600,.23,.17);slide(435,820,.31,.026);break;
+      case 'windGust':
+        sample(enemyClips.wind,.51,.73);
+        rustle(3200,.24,.22);
+        break;
+      // Falling drops accelerate over the 0.6 s pour. The lunge is a separate attack.
+      case 'honeyPour':
+        slide(340,750,.13,.057);
+        slide(285,610,.15,.07,.24);
+        slide(210,480,.16,.076,.42);
+        break;
+      case 'honeyPlop':slide(245,78,.2,.13);slide(185,365,.1,.065,.09);break;
+      case 'beeDive':sample(enemyClips.bee,.57,1.08);break;
       case 'hit':rustle(1400,.19,.31);slide(280,52,.36,.15,0,'triangle');break;
       case 'stomp':sample('sneakers',.27,.68);slide(178,72,.14,.12);break;
       case 'defeat':slide(380,75,.14,.115);slide(625,1150,.16,.07,.07);break;

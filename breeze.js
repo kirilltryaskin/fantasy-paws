@@ -41,7 +41,7 @@
       e.dir=Math.sign(p.x-e.spill)||e.dir;
       e.from=e.x;
       e.targetX=e.spill+e.dir*Math.min(55,Math.max(20,Math.abs(p.x-e.spill)));
-      g.events.push('rush');
+      g.events.push('beeDive');
     }
     const attack=e.strike<=impact;
     const u=attack?(e.strike-windUp)/(impact-windUp):(recover-e.strike)/(recover-impact);
@@ -82,20 +82,20 @@
       if(near&&!e.timer&&e.x>=area.min&&e.x<=area.max){
         e.action='prepare';
         e.timer=bee ? .32+g.random()*.24 : .43+g.random()*.37;
-        if(!bee)g.events.push('inhale');
+        if(!bee)g.events.push('windInhale');
       }
     }else if(!e.timer){
       if(e.action==='prepare'){
         e.action=bee?'pour':'gust';
         e.timer=bee ? .6 : .48+g.random()*.18;
         if(bee)e.spill=e.x+e.dir*34;
-        if(near)g.events.push(bee?'drizzle':'rush');
+        if(near)g.events.push(bee?'honeyPour':'windGust');
       }else if(e.action==='pour'){
         e.action='stuck';
         e.strike=null;
         e.timer=1.65+g.random()*.8;
         e.x=e.spill;
-        if(near)g.events.push('plop');
+        if(near)g.events.push('honeyPlop');
       }else{
         e.action='patrol';
         e.timer=1.15+g.random()*.7;

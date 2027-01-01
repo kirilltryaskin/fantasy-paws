@@ -1194,7 +1194,7 @@
           e.action='rush';
           e.timer=e.duration;
           if(e.hop)this.events.push('hop');
-          this.events.push('rush');
+          this.events.push('blobRush');
         }
         return;
       }
@@ -1388,6 +1388,7 @@
       else{
         const dx=clamp((approach?p.x-Math.sign(p.x-e.x)*49:e.home)-e.x,-94,94);
         if(Math.abs(dx)>3 && (!approach || Math.abs(p.x-e.x)>53)){
+          if(approach && e.x===e.home)this.events.push('meow');
           e.dir=Math.sign(dx);
           e.bound={start:e.x,end:e.x+dx,age:0,duration:.19+Math.abs(dx)/540,height:6+Math.abs(dx)*.18};
         }else if(!approach)e.x=e.home;
