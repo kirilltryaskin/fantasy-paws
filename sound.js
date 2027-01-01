@@ -123,7 +123,7 @@ const sound = (() => {
       hero.left=!hero.left;
       rustle(1400,.07,.07);
     }
-    const proximity=dog.away?0:dog.chasing?Math.max(0,1-Math.abs(dog.x-p.x)/620):1;
+    const proximity=!g.hasDog||dog.away?0:dog.chasing?Math.max(0,1-Math.abs(dog.x-p.x)/620):1;
     if(proximity && dog.leap && !friend.leap)sample('drift',.095*proximity,1.55);
     if(proximity && !dog.leap && friend.leap && dog.ground)sample('paws',.16*proximity,.85,0,0,.12);
     friend.leap=proximity && dog.leap;

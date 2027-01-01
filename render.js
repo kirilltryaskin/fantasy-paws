@@ -444,6 +444,34 @@ const paint = (() => {
       monster(e,t,playerX,66,63+bob*2,y+2,.08*bob);
     }
   }
+  function waitingDog(dog,t,age){
+    const u=Math.max(0,Math.min(1,(age-.44)/.62));
+    const x=dog.x-44*u, y=dog.y;
+    shadow(x,y,32);
+    if(u>0&&u<1){
+      const hop=4*u*(1-u);
+      sprite(team,poses[6],x,y-27*hop,76,62,-1);
+    }else if(age>.28&&age<.44){
+      sprite(team,poses[7],x,y,87,62,-1);
+    }else{
+      sprite(rest,gestures[5],x,y,61,68+Math.sin(t*4),-1);
+    }
+    if(age>1.1){
+      const k=Math.min(1,(age-1.1)*5);
+      ctx.save();ctx.translate(x-12,y-99-22*k+2*Math.sin(age*5));ctx.scale(k,k);
+      ctx.beginPath();ctx.moveTo(0,9);
+      ctx.bezierCurveTo(-24,-5,-6,-17,0,-7);
+      ctx.bezierCurveTo(6,-17,24,-5,0,9);
+      ctx.fillStyle='#ed4742';ctx.fill();ctx.strokeStyle='#742332';ctx.lineWidth=1.6;ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function meet(g,t,age,dt){
+    const z=1+1.12*(1-(1-Math.min(1,age/1.12))**3);
+    ctx.save();ctx.translate(844*(1-z),286*(1-z));ctx.scale(z,z);
+    draw(g,t+age,dt,false,age);
+    ctx.restore();
+  }
   function flag(x,t) {
     ctx.fillStyle='#71391d';ctx.fillRect(x-3,169,6,126);
     ctx.fillStyle='#c13b29';ctx.beginPath();
@@ -524,7 +552,7 @@ const paint = (() => {
     }
     ctx.restore();
   }
-  function draw(g,t,dt,cover) {
+  function draw(g,t,dt,cover,meeting=0) {
     const {p,dog,level}=g;
     cam=cover?0:g.cameraX();
     const entrance=cover?opening.entrance():1;
@@ -565,7 +593,10 @@ const paint = (() => {
     }
     if(level===2) item('tower',g.finish+72,302,215,189);
     else if(level===3)wool.land(ctx,g,t,cam);
-    else {ctx.save();ctx.translate(0,elevation(g.finish));flag(g.finish,t);ctx.restore()}
+    else {
+      const pole=g.finish+(g.hasDog?0:112);
+      ctx.save();ctx.translate(0,elevation(pole));flag(pole,t);ctx.restore();
+    }
     // The horizontal river is behind both banks. Only gaps reveal the waves.
     if(level===1){
       ctx.save();ctx.translate(0,elevation(cam+281));
@@ -622,11 +653,13 @@ const paint = (() => {
     if(carry){
       ctx.globalAlpha*=1-blend;
     }
-    if(!dog.away&&!carry&&dog.ground)shadow(dog.x,dog.y+elevation(dog.x),36);
+    if(g.hasDog&&!dog.away&&!carry&&dog.ground)shadow(dog.x,dog.y+elevation(dog.x),36);
     if(!carry&&p.ground)shadow(p.x,p.y+elevation(p.x),25);
     ctx.save();
     ctx.translate(0,2+elevation(dog.x));
-    if(carry){
+    if(!g.hasDog){
+      if(dog.x<cam+904)waitingDog(dog,t,meeting);
+    }else if(carry){
       if(dog.chasing){if(!dog.away)drawDog(dog)}
       else drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
       if(carry.t>1 && carry.options[carry.pick]===carry.answer)ctx.translate(492-151,0);
@@ -639,7 +672,11 @@ const paint = (() => {
       drawDog({...dog,idle:0,vx:0,dir:Math.sign(g.activeLoop.x-dog.x)});
     }else drawDog(dog);
     ctx.translate(0,elevation(p.x)-elevation(dog.x));
-    if(g.recoil){
+    if(meeting){
+      const hop=Math.max(0,1-((meeting-.78)/.31)**2);
+      if(hop)sprite(rest,gestures[2],p.x,p.y-18*hop,67,113);
+      else sprite(team,poses[0],p.x,p.y,50,116+Math.sin(t*3));
+    }else if(g.recoil){
       ctx.save();ctx.translate(p.x,p.y-58);
       ctx.rotate(g.push*.38*Math.sin(Math.PI*g.recoil/.32));
       sprite(rest,gestures[3],0,58,87,113,-g.push);
@@ -649,7 +686,7 @@ const paint = (() => {
       if(g.weave)knitting(p,1.05+g.weave.age,g.safe,g.weave.color);
       else drawAgnes(p,g.canChoose?0:g.rest,t,surface||g.safe);
     }
-    if(g.invuln)impact(g);
+    if(g.invuln&&!meeting)impact(g);
     ctx.restore();
     ctx.restore();
     for(const a of sparks) {
@@ -728,14 +765,15 @@ const paint = (() => {
       platform({type:g.level===2?'cloud':'ground',x:-40,y:floor,w:940});
     }
     ctx.fillStyle='rgba(28,24,52,.24)';ctx.fillRect(0,0,844,390);
-    const chase=Math.max(0,t-2.89)*844;
-    const dogX=202+chase;
-    shadow(dogX,floor,72);
-    ctx.save();ctx.translate(dogX,floor+3);ctx.scale(2.16,2.16);
-    if(chase)drawDog({x:0,y:0,dir:1,vx:330,stride:chase/2.16,ground:true,idle:0});
-    else sprite(rest,gestures[5],0,0,62,69+Math.sin(t*5)*1.4);
-    ctx.restore();
-
+    if(g.hasDog){
+      const chase=Math.max(0,t-2.89)*844;
+      const dogX=202+chase;
+      shadow(dogX,floor,72);
+      ctx.save();ctx.translate(dogX,floor+3);ctx.scale(2.16,2.16);
+      if(chase)drawDog({x:0,y:0,dir:1,vx:330,stride:chase/2.16,ground:true,idle:0});
+      else sprite(rest,gestures[5],0,0,62,69+Math.sin(t*5)*1.4);
+      ctx.restore();
+    }
     shadow(x,floor,60);
     ctx.save();ctx.translate(x,floor+3);
     if(run){
@@ -838,5 +876,5 @@ const paint = (() => {
   let decoded=0;
   const assets=[...images.map(i=>i.decode()),wind.ready,honey.ready,breeze.ready];
   const ready=Promise.all(assets.map(asset=>asset.then(()=>opening.progress(++decoded/assets.length))));
-  return {draw,burst,story,retry,ending,dogPortrait,ready};
+  return {draw,burst,story,retry,meet,ending,dogPortrait,ready};
 })();

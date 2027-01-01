@@ -497,6 +497,7 @@
       this.dad=null;
       this.lastDad=false;
       layout(this);
+      if(!this.hasDog)Object.assign(this.dog,{x:this.finish+96,dir:-1});
       this.grades=terrain(this);
       // Gaps and solid obstacles both need a separate jump from the dog.
       const banks = this.banks = this.platforms.filter(s => !s.overpass && s.type !== 'log' && s.type !== 'mushroom');
@@ -574,7 +575,7 @@
         this.events.push('needles');
       }
       if (!this.weave && keys.jump && !this.lastJump) this.jumpBuffer = .14;
-      if(keys.paw && !this.lastPaw && !this.cooldown){
+      if(this.hasDog && keys.paw && !this.lastPaw && !this.cooldown){
         if(this.weave)this.weave.paw=true;
         else this.attack();
       }
@@ -583,7 +584,7 @@
       this.lastJump = !!keys.jump;
       this.lastPaw = !!keys.paw;
       const direction = Number(!!keys.right) - Number(!!keys.left);
-      this.controlsHeld = !!(keys.left || keys.right || keys.jump || keys.paw);
+      this.controlsHeld = !!(keys.left || keys.right || keys.jump || (this.hasDog && keys.paw));
       const n = Math.ceil(Math.min(dt, .25) / STEP);
       for (let i = 0; i < n && this.status === 'play'; i++) this.tick(Math.min(dt, .25) / n, direction);
     }
@@ -751,7 +752,7 @@
       }
       if (this.status !== 'play') return;
 
-      this.updateDog(dt);
+      if(this.hasDog)this.updateDog(dt);
       for (const e of this.enemies) {
         if(e.dead && e.type==='cat' && !this.dog.chasing && Math.abs(e.home-this.cameraX()-422)>510){
           Object.assign(e,{dead:false,x:e.home,y:e.floor,action:'idle',run:0});
@@ -772,7 +773,7 @@
         this.attempt=null;
         if(!star.taken && Math.abs(star.x-p.x)<85) this.offerHelp(star);
       }
-      if(this.dog.chasing)p.x=Math.min(p.x,this.finish);
+      if(!this.hasDog || this.dog.chasing)p.x=Math.min(p.x,this.finish);
       if (p.x >= this.finish && p.ground && !this.dog.chasing) {
         this.status = 'won';
         this.events.push('won');
@@ -785,6 +786,7 @@
       this.hint = this.status !== 'play' ? '' : this.helpTime ? this.help : this.idle >= 6 ? this.tip() : '';
     }
 
+    get hasDog(){return this.level>0}
     get canCallDad(){return this.level>=2}
 
     get dadHint(){
@@ -887,6 +889,7 @@
     }
 
     attack() {
+      if(!this.hasDog)return;
       const {p, dog} = this;
       const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' && (e.type!=='bee'||breeze.canReach(e)) &&
         Math.abs(e.x - p.x) <= 330);
@@ -1454,7 +1457,7 @@
         p.ground = true;
         this.dog.dash = this.dog.idle = this.dog.vx = this.dog.scout = 0;
         this.dog.leap = null;
-        if(!this.dog.chasing){
+        if(this.hasDog && !this.dog.chasing){
           this.dog.x = this.dogDestination();
           this.dog.y = this.bankY(this.dog.x);
         }
@@ -1514,6 +1517,8 @@
           ['log', 'spike', 'blob', 'cloud'].includes(o.type) && (o.home || o.type === 'log'))
         .sort((a, b) => a.x - b.x)[0];
       if (next?.type === 'cloud' && next.home) return 'Следи за Тучей!';
+      if(!this.hasDog && next?.type==='spike')return 'Перепрыгни Колючку!';
+      if(!this.hasDog && next?.type==='blob')return 'Прыгни на Ворчуна!';
       if (next?.type === 'spike') return next.stun ? 'Беги мимо!' : 'Нажми на Клюкву или перепрыгни!';
       if (next?.type === 'blob') return 'Прыгни на Ворчуна или позови Клюкву!';
       if (next?.type === 'log') return 'Держи → и нажми ↑!';

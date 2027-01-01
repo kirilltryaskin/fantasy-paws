@@ -1,6 +1,13 @@
 'use strict';
 const $ = s=>document.querySelector(s);
 const menu=$('#menu'), hud=$('#hud'), paw=$('[data-key=paw]');
+const version=document.querySelector('meta[name="game-version"]')?.content;
+if(version){
+  const label=document.createElement('small');
+  label.id='buildVersion';
+  label.innerHTML=ink('Сборка '+version.slice(0,8).toUpperCase(),{color:'#fff3ce',outline:'#462517',weight:.16});
+  menu.append(label);
+}
 const portrait=matchMedia('(orientation:portrait)');
 let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
 try { storage=window.localStorage; } catch {}
@@ -74,7 +81,7 @@ document.addEventListener('click',event=>{
 });
 for(const button of document.querySelectorAll('[data-key]')){
   button.onpointerdown=e=>{
-    if(mode!=='play')return;
+    if(mode!=='play'||button.hidden)return;
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
     const key=button.dataset.key;
@@ -193,11 +200,12 @@ function scene(type,done){
   cancelAnimationFrame(anim);
   clearInput();
   menu.hidden=hud.hidden=$('#sound').hidden=true;
-  const retry=type==='retry';
+  const retry=type==='retry', meet=type==='meet';
   unlock();sound.setPlaying(!retry);
   mode='story';skip.hidden=false;
-  film={type,done,t:0,world:retry?game:new Game(3),
-    duration:retry?4:yarnStory.length[type],sounds:retry?retrySounds:yarnStory.sounds[type]};
+  film={type,done,t:0,world:retry||meet?game:new Game(3),
+    duration:meet?2.45:retry?4:yarnStory.length[type],
+    sounds:meet?[[.32,'backBark'],[.76,'patter'],[1.16,'star']]:retry?retrySounds:yarnStory.sounds[type]};
   last=performance.now();
 }
 function endScene(){
@@ -216,6 +224,7 @@ function start(index){
 const restart=()=>start(game.level);
 function resume(){
   cancelAnimationFrame(anim);
+  paw.hidden=!game.hasDog;
   dadButton.hidden=!game.canCallDad;
   clearInput();mode='play';menu.hidden=true;hud.hidden=false;$('#sound').hidden=true;
   unlock();sound.setPlaying(true);updateHud();last=performance.now();
@@ -235,6 +244,7 @@ function finish(){
   const i=game.level;
   records[i]=recordWin(records[i],game.count,elapsed);
   try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
+  if(i===0)return scene('meet',()=>result(true));
   if(game.level===2 || game.level===3)
     return scene(game.level===2?'fall':'blanket',()=>result(true));
   result(true);
@@ -331,6 +341,7 @@ function frame(now){
     const before=film.t;
     film.t=Math.min(film.duration,film.t+dt);
     if(film.type==='retry')paint.retry(game,film.t);
+    else if(film.type==='meet')paint.meet(game,time,film.t,dt);
     else paint.story(film,game);
     for(const [at,key] of film.sounds){
       if(before<at && film.t>=at)effect(key);

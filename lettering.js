@@ -55,6 +55,11 @@
     '…':[65,'M0 98v2M32 98v2M64 98v2']
   };
   // Softer handwritten alternates for the character names and large titles.
+  // Hexadecimal release IDs share four glyphs with the Russian alphabet.
+  Object.assign(signs,{A:signs.А,B:signs.В,C:signs.С,E:signs.Е,
+    D:[71,'M1 99L0 1C95 -7 94 108 1 99Z'],
+    F:[58,'M58 0L1 2L0 99M1 51L47 49']
+  });
   const display = {
     А:[92,'M0 100Q15 56 39 6Q46 -7 53 6Q76 59 92 100M6 72Q33 60 81 63'],
     К:[79,'M5 0Q-1 49 1 100M2 54Q47 47 73 0M37 42Q62 61 79 99'],
