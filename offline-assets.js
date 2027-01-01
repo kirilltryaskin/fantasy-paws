@@ -174,7 +174,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-ECWdP+Ppcb7m4iz70QPdPO8shesteI7rkhVCi+7QLjE="
+    "sha256-p9o33cIHcAooIprh/6E23c/D0G8TXumTFgzKrfMdgrY="
   ],
   [
     "lettering.js",
@@ -190,7 +190,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-ZLovxBpxj8reu++N+AFGz2nHQHmVnqjzNm1UGwm9Z7w="
+    "sha256-uAtc7vPwG8kQ1QlZChD9tJkTje7fjl3JqkDdbUxLMy8="
   ],
   [
     "sound.js",

@@ -289,7 +289,8 @@ const paint = (() => {
   }
   function platform(s, springTime=0,g) {
     const {x,y,w,type}=s;
-    if(type==='rock')return amber.rock(ctx,s,g);
+    // The hollow and approaches are sandstone too. Keep their ground physics.
+    if(type==='rock'||(type==='ground' && g?.level===4))return amber.rock(ctx,s,g);
     if(type==='log') return item('log',x+w/2,y+51,w,68);
     if(type==='cap'){
       const bend=Math.sin(springTime*20)*springTime*40;
@@ -929,7 +930,7 @@ const paint = (() => {
       if(g.scenery)g.scenery.sky(ctx,0,t);
       else if(g.level===4)amber.sky(ctx,0,t);
       else ctx.drawImage(bg,[550,258,245][g.level],g.level*341+3,850,335,0,0,844,390);
-      platform({type:g.level===2?'cloud':'ground',x:-40,y:floor,w:940});
+      platform({type:g.level===2?'cloud':g.level===4?'rock':'ground',x:-40,y:floor,w:940});
     }
     ctx.fillStyle='rgba(28,24,52,.24)';ctx.fillRect(0,0,844,390);
     if(g.hasDog){
