@@ -166,7 +166,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-rfVLk4mrLD0tM+JzimO1orW6pLBtlV1/nezurJjYfRQ="
+    "sha256-Hm2BiG/EpyG9RIGEjpWkXeYp+PK72I6gyrSUN5UwF30="
   ],
   [
     "sound.js",

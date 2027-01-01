@@ -70,18 +70,23 @@ const paint = (() => {
   const torso=new Path2D('M0 0H330V168H223Q241 205 210 292Q178 271 136 295L111 281 117 267 70 245 54 192 91 161H0Z');
   const pack=new Path2D('M75 240 Q82 214 115 194 L142 211 115 263 93 258Z');
   const trainer=new Path2D('M16 12L51 14 52 38Q75 60 81 67L87 90 6 94Z');
-  function limb(x,y,u,v,r,color){
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
-    ctx.lineWidth=r+1.9;ctx.strokeStyle='#4b231e';ctx.stroke();
-    ctx.lineWidth=r;ctx.strokeStyle=color;ctx.stroke();
-  }
   function leg(x,y,angle,near){
     const skin=near?'#ffb47d':'#df8758', shorts=near?'#57374b':'#402735';
     const d=Math.hypot(x,y), bend=Math.sqrt(Math.max(0,19*19-d*d/4))/d;
     const k=x/2+y*bend, h=y/2-x*bend;
-    limb(k,h,x,y,6.6,skin);
-    limb(0,0,k,h,8.5,skin);
-    limb(0,0,k*.53,h*.53,12,shorts);
+    // Keep a single skin contour over the knee, even on a tightly folded step.
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(k*.78,h*.78);
+    ctx.quadraticCurveTo(k,h,k+(x-k)*.22,h+(y-h)*.22);
+    ctx.lineTo(x,y);
+    ctx.lineWidth=9.3;ctx.strokeStyle='#4b231e';ctx.stroke();
+    ctx.lineWidth=7.4;ctx.strokeStyle=skin;ctx.stroke();
+    // A flat cuff follows the thigh instead of ending in another round joint.
+    ctx.save();ctx.rotate(Math.atan2(h,k));
+    ctx.beginPath();ctx.moveTo(0,-6);
+    ctx.bezierCurveTo(-8,-6,-8,6,0,6);
+    ctx.lineTo(13,5.6);ctx.quadraticCurveTo(15,0,13,-5.6);ctx.closePath();
+    ctx.fillStyle=shorts;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#4b231e';ctx.stroke();
+    ctx.restore();
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);
     ctx.scale(.235,.235);ctx.translate(-33,-45);ctx.clip(trainer);
     ctx.drawImage(team,140,445,135,100,0,0,135,100);ctx.restore();
@@ -553,15 +558,6 @@ const paint = (() => {
     if(level===2) item('tower',g.finish+72,302,215,189);
     else if(level===3)wool.land(ctx,g,t,cam);
     else {ctx.save();ctx.translate(0,elevation(g.finish));flag(g.finish,t);ctx.restore()}
-    for(const s of g.platforms){
-      if(level===0 && s.type==='ground' && s.x+s.w<g.finish) {
-        const edge=s.x+s.w;
-        ctx.save();ctx.translate(0,elevation(edge));
-        const shade=ctx.createLinearGradient(0,s.y,0,390);
-        shade.addColorStop(0,'#2c150500');shade.addColorStop(1,'#29150eee');
-        ctx.fillStyle=shade;ctx.fillRect(edge-4,s.y,108,115);ctx.restore();
-      }
-    }
     // The horizontal river is behind both banks. Only gaps reveal the waves.
     if(level===1){
       ctx.save();ctx.translate(0,elevation(cam+281));
