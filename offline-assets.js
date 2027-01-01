@@ -2,7 +2,7 @@
 self.offlineAssets = [
   [
     "amber.js",
-    "sha256-1fUpxCryZWBCxYkQcM/MVQaAzKfyq9a5dlVLALHuTT0="
+    "sha256-dkw9xXsU+7Yjb3GFgnwDuTVXr4ZsP998n0rJgUuibEI="
   ],
   [
     "app.js",
@@ -174,7 +174,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-CmbfdoNySI7LWm12H/WJ0he0gtDpnYn+MsLJMl6hyQM="
+    "sha256-ECWdP+Ppcb7m4iz70QPdPO8shesteI7rkhVCi+7QLjE="
   ],
   [
     "lettering.js",
@@ -190,7 +190,7 @@ self.offlineAssets = [
   ],
   [
     "render.js",
-    "sha256-Tafl0N7YkEcSrzG7/9dfiawT/WSlNYX/u4dLIf05how="
+    "sha256-ZLovxBpxj8reu++N+AFGz2nHQHmVnqjzNm1UGwm9Z7w="
   ],
   [
     "sound.js",

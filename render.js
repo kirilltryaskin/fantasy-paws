@@ -289,7 +289,7 @@ const paint = (() => {
   }
   function platform(s, springTime=0,g) {
     const {x,y,w,type}=s;
-    if(type==='rock')return amber.rock(ctx,s);
+    if(type==='rock')return amber.rock(ctx,s,g);
     if(type==='log') return item('log',x+w/2,y+51,w,68);
     if(type==='cap'){
       const bend=Math.sin(springTime*20)*springTime*40;
@@ -776,7 +776,7 @@ const paint = (() => {
     if(level!==3)for(const s of g.platforms){
       if(s.x+s.w<=cam-20||s.x>=cam+864||s.gate)continue;
       ctx.save();
-      if(s.type!=='ground'){
+      if(s.type!=='ground' && s.type!=='rock'){
         const mid=s.x+s.w/2;
         ctx.translate(0,elevation(mid));
         if(s.type==='log'){

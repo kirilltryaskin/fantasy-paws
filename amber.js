@@ -139,7 +139,8 @@ const amber=(()=>{
     g.strokeStyle='#ffcb7c80';g.lineWidth=1;g.stroke();
     g.restore();
   }
-  function rock(ctx,s){
+  const slopedStones=new WeakMap();
+  function rock(ctx,s,game){
     const w=s.w,h=390-s.y,key=w+':'+h;
     if(!stones.has(key))stones.set(key,layer(w+8,h,(g,rnd,poly,oval,wash)=>{
       g.translate(4,0);
@@ -170,7 +171,33 @@ const amber=(()=>{
       for(let i=0;i<w/6;i++)oval('#fff59899',rnd()*w,4+rnd()*9,2+rnd()*4,1.4);
       g.strokeStyle='#58252a';g.lineWidth=7;g.beginPath();g.roundRect(0,1,w,h+25,12);g.stroke();
     }));
-    ctx.drawImage(stones.get(key),s.x-4,s.y,w+8,h);
+    const stone=stones.get(key),left=s.x-4,width=w+8;
+    const start=game?.elevation(s.x)??0,end=game?.elevation(s.x+w)??0;
+    // The camera can sit lower than the far edge. Continue the buried part
+    // below the viewport without stretching the lip or the fossils.
+    const depth=112;
+    if(start===end){
+      ctx.drawImage(stone,left,s.y+start,width,h);
+      ctx.drawImage(stone,0,stone.height-24,stone.width,24,left,s.y+start+h-1,width,depth);
+      return;
+    }
+    // A ledge crosses at most one grade. Sample its rounded ends as well
+    // as the straight section, once per platform and random layout.
+    const top=Math.min(start,end);
+    let tile=slopedStones.get(s);
+    if(!tile){
+      tile=document.createElement('canvas');
+      tile.width=stone.width;
+      tile.height=Math.ceil(2*(h+depth+Math.abs(end-start)));
+      const c=tile.getContext('2d');
+      for(let j=0;j<tile.width;j++){
+        const y=Math.round(2*(game.elevation(left+(j+.5)/2)-top));
+        c.drawImage(stone,j,0,1,stone.height,j,y,1,stone.height);
+        c.drawImage(stone,j,stone.height-24,1,24,j,y+stone.height-1,1,depth*2);
+      }
+      slopedStones.set(s,tile);
+    }
+    ctx.drawImage(tile,left,s.y+top,width,tile.height/2);
   }
   function thumbnail(canvas){
     const ctx=canvas.getContext('2d');
