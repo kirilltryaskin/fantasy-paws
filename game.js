@@ -475,6 +475,8 @@
   }
 
   class Game {
+    static agnesStepDistance = 56;
+
     constructor(level=0, random=Math.random) {
       this.random=random;
       this.level = level;

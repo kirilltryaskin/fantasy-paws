@@ -17,6 +17,41 @@ const paint = (() => {
     [54,40,248,505],[439,53,259,492],[788,39,285,506],[1140,48,382,497],
     [23,718,333,205],[435,630,263,293],[801,642,269,281],[1175,642,260,281]
   ];
+  // Transform the loose ends at source resolution. Applying shear during
+  // reduction can change the sampling filter abruptly as the angle varies.
+  const hair=document.createElement('canvas').getContext('2d');
+  hair.canvas.width=359;hair.canvas.height=178;
+  function hairSprite(img,[sx,sy,w,h],root,bottom,sway){
+    const crown=img===knit?16:29;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(root-1,crown-1,w-root+1,bottom-crown+2);
+    ctx.rect(0,bottom,w,h-bottom);
+    ctx.clip();
+    ctx.drawImage(img,sx,sy,w,h,0,0,w,h);
+    ctx.restore();
+
+    hair.clearRect(0,0,hair.canvas.width,hair.canvas.height);
+    hair.setTransform(1,0,sway,1,-crown*sway,0);
+    hair.drawImage(img,sx,sy,w,crown,0,0,w,crown);
+    hair.setTransform(1,sway,0,1,0,-root*sway);
+    hair.drawImage(img,sx,sy,root,bottom,0,0,root,bottom);
+    hair.resetTransform();
+    ctx.save();
+    ctx.imageSmoothingQuality='medium';
+    ctx.drawImage(hair.canvas,0,0,w,bottom,0,0,w,bottom);
+    ctx.restore();
+  }
+  function hairDrift(t){
+    return .055*Math.sin(3*t-.7)+.022*Math.sin(5.1*t);
+  }
+  function stillAgnes(x,y,dir,height,t){
+    ctx.save();ctx.translate(x,y);ctx.scale(dir*50/207,height/493);
+    ctx.translate(-207/2,-493);
+    hairSprite(team,poses[0],72,178,hairDrift(t));
+    ctx.restore();
+  }
+
   // The four cells share the same shoe anchor, including when facing left.
   function knitting(p,age,surface,color=0) {
     const work=age-1.05;
@@ -50,7 +85,9 @@ const paint = (() => {
       }
       ctx.restore();
     }
-    ctx.drawImage(knit,180*frame,0,180,288,-37.5,-120,75,120);
+    ctx.save();ctx.translate(-37.5,-120);ctx.scale(75/180,120/288);
+    hairSprite(knit,[180*frame,0,180,288],frame<2?34:42,frame===1?108:103,hairDrift(age));
+    ctx.restore();
     if(color && frame>=2){
       ctx.save();
       ctx.beginPath();
@@ -70,6 +107,7 @@ const paint = (() => {
   const torso=new Path2D('M0 0H330V168H223Q241 205 210 292Q178 271 136 295L111 281 117 267 70 245 54 192 91 161H0Z');
   const pack=new Path2D('M75 240 Q82 214 115 194 L142 211 115 263 93 258Z');
   const trainer=new Path2D('M16 12L51 14 52 38Q75 60 81 67L87 90 6 94Z');
+  const nearFist=new Path2D('M13 14Q24 15 39 15L44 25Q49 38 38 46L26 49 12 45 4 38 4 28 8 20Z');
   function leg(x,y,angle,near){
     const skin=near?'#ffb47d':'#df8758', shorts=near?'#57374b':'#402735';
     const d=Math.hypot(x,y), bend=Math.sqrt(Math.max(0,19*19-d*d/4))/d;
@@ -110,25 +148,38 @@ const paint = (() => {
     ctx.fillStyle=near?'#fff0d6':'#ecc8a8';ctx.fill();
     ctx.lineWidth=1;ctx.strokeStyle='#4b231e';ctx.stroke();
     ctx.restore();
-    ctx.translate(u,v);ctx.rotate(swing*.45);
-    ctx.drawImage(team,389+271,53+172,40,43,-5,-5,10,11);
+    ctx.translate(u,v);
+    if(near){
+      // Use the inward-facing hand from the painted near arm, aligned to the wrist.
+      ctx.rotate(-swing-flex);
+      ctx.scale(.235,.235);ctx.translate(-25,-15);ctx.clip(nearFist);
+      ctx.drawImage(team,389+64,53+250,55,52,0,0,55,52);
+    }else{
+      ctx.rotate(swing*.45);
+      ctx.drawImage(team,389+271,53+172,40,43,-5,-5,10,11);
+    }
     ctx.restore();
   }
   function drawAgnes(p,seconds,t,surface) {
     if(p.ground && seconds>=1.75)return knitting(p,seconds-1.75,surface);
     const sink=Math.sin(Math.PI*(p.landing||0)/.15);
     if(p.ground && !p.vx && !sink){
-      sprite(team,poses[0],p.x,p.y,50,116+Math.sin(t*3)*1.3,p.dir);
+      stillAgnes(p.x,p.y,p.dir,116+Math.sin(t*3)*1.3,t);
       return;
     }
-    const phase=(p.stride||0)/84;
+    const stepDistance=Game.agnesStepDistance, cycleDistance=2*stepDistance, supportDistance=30;
+    const phase=(p.stride||0)/stepDistance;
     const air=!p.ground, speed=p.vx?1:0;
     const rise=Math.max(-1,Math.min(1,-(p.vy||0)/500));
     const tuck=1-rise*rise;
     const lead=p.lead||1;
-    const swing=air?lead*(.38+.51*rise+.25*tuck):Math.cos((phase-.09)*2*Math.PI)*.96*speed;
-    const lift=air?0:Math.sin(phase*2*Math.PI)**2*4*speed;
-    const hip=41+lift-6*sink;
+    const swing=air?lead*(.38+.51*rise+.25*tuck):Math.cos((phase+.29)*Math.PI)*.68*speed;
+    const stepProgress=phase%1*stepDistance;
+    const flightProgress=distance=>Math.max(0,Math.min(1,(distance-supportDistance)/(stepDistance-supportDistance)));
+    const flight=Math.sin(Math.PI*flightProgress(stepProgress))**2;
+    // Let the hips rise into the push-off and settle through the landing.
+    const bodyLift=8*Math.sin(Math.PI*(phase-.27))**2;
+    const hip=(air||!speed?41:44+bodyLift)-6*sink;
     ctx.save();ctx.translate(p.x,p.y-hip);ctx.scale(p.dir,1);ctx.lineCap='round';
     function foot(side){
       if(air){
@@ -137,27 +188,43 @@ const paint = (() => {
         leg(front?16*split:-21*split,31-(front?16:10)*tuck-(front?0:6)*rise,
           front?-.22*tuck:.28+.84*split,side>0);
       }else{
-        const f=(phase+(side>0?0:.5))%1;
-        // Support for 34 world pixels. Fold the knee on the return stroke.
-        const u=Math.max(0,(f-34/84)*84/50);
-        const x=u? -17*Math.cos(Math.PI*u)-10*Math.sin(2*Math.PI*u):17-84*f;
-        leg(speed*x+side*2,hip-10-15*Math.sin(Math.PI*u)*speed,
-          speed*(1.15*Math.sin(Math.PI*u)-.24*Math.sin(2*Math.PI*u)),side>0);
+        const distance=(phase+(side>0?0:1))%2*stepDistance;
+        // Each foot holds its footprint through push-off and lands a cycle later.
+        const u=Math.max(0,(distance-supportDistance)/(cycleDistance-supportDistance));
+        const arc=Math.sin(Math.PI*u);
+        const x=15+cycleDistance*u*u*(3-2*u)-distance;
+        // Lift the leading knee higher while the trailing foot is still clear.
+        const clearance=arc*((.6+.4*arc)*(13+8*u)+flight*(3+15*u));
+        const rollProgress=Math.max(0,1-Math.abs(distance-supportDistance)/14);
+        const roll=.22*rollProgress*rollProgress*(3-2*rollProgress);
+        // Lift the heel about the ball of the trainer so the toe stays planted.
+        const toeX=10.3, toeY=10.1;
+        const ankleX=toeX*(1-Math.cos(roll))+toeY*Math.sin(roll);
+        const ankleLift=toeX*Math.sin(roll)-toeY*(1-Math.cos(roll));
+        const tilt=arc*arc*(.42-.78*u)+roll;
+        ctx.save();ctx.translate(side*2,0);
+        leg(speed*(x+ankleX),hip-10-speed*(clearance+ankleLift),speed*tilt,side>0);
+        ctx.restore();
       }
     }
     const lean=.035+.12*sink+(air?-.13*rise:.035*swing);
-    const flex=air ? .97+.48*rise : 1.48;
+    const flex=air ? .97+.48*rise : .67;
     ctx.save();ctx.rotate(lean);
-    arm(11,-24,swing+.1,flex,false);
+    arm(11,-24,swing+.1,flex+(air?0:.34*swing),false);
     ctx.restore();
     foot(-1);foot(1);
     ctx.rotate(lean);
     ctx.save();ctx.scale(.25,.25);ctx.translate(-166,-293);ctx.clip(torso);
-    ctx.drawImage(team,...poses[1],0,0,359,486);
+    // The tips trail the takeoff, float up on descent and settle on contact.
+    const hairPhase=flightProgress(stepProgress-5);
+    const skip=speed*(.04-.14*Math.sin(hairPhase*2*Math.PI));
+    const landing=(p.landing||0)/.15;
+    const sway=air ? .04-.17*rise : skip*(1-landing)+.21*landing-.14*sink;
+    hairSprite(team,poses[1],120,168,sway+.018*Math.sin(t*8));
     ctx.fillStyle='#457471';ctx.fill(pack);
     ctx.lineWidth=4;ctx.strokeStyle='#293634';ctx.stroke(pack);
     ctx.restore();
-    arm(-3,-25,-swing-.05,flex,true);
+    arm(-3,-25,-swing-.05,flex-(air?0:.34*swing),true);
     ctx.restore();
   }
 
@@ -666,7 +733,9 @@ const paint = (() => {
       platform({x:-30,w:940,y:344,type:'ground'});
       // Bring the painted title scene into focus in three depth planes.
       const settle=(delay,duration)=>Math.max(0,1-Math.max(0,entrance-delay)/duration)**3;
-      sprite(team,poses[1],634-92*settle(0,.66),345,210,284);
+      ctx.save();ctx.translate(634-92*settle(0,.66)-105,61);ctx.scale(210/359,284/486);
+      hairSprite(team,poses[1],120,168,hairDrift(t));
+      ctx.restore();
       const hop=settle(.12,.67);
       sprite(team,poses[5],491-116*hop,345-112*hop*(1-hop),182,108);
       const sparkle=1-settle(.58,.42);
@@ -773,7 +842,7 @@ const paint = (() => {
     if(meeting){
       const hop=Math.max(0,1-((meeting-.78)/.31)**2);
       if(hop)sprite(rest,gestures[2],p.x,p.y-18*hop,67,113);
-      else sprite(team,poses[0],p.x,p.y,50,116+Math.sin(t*3));
+      else stillAgnes(p.x,p.y,1,116+Math.sin(t*3),t);
     }else if(g.recoil){
       ctx.save();ctx.translate(p.x,p.y-58);
       ctx.rotate(g.push*.38*Math.sin(Math.PI*g.recoil/.32));

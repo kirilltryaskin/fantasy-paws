@@ -154,13 +154,13 @@ const sound = (() => {
       else if(d.action==='assist' && at(.03))sample('boots',.15,.74);
       m.pose=d.action;m.age=d.t;
     }
-    if(p.ground && p.vx && now>=stepAt && p.stride-hero.travel>=41){
-      hero.travel=p.stride;
+    const step=Math.floor(p.stride/Game.agnesStepDistance);
+    if(p.ground && p.vx && now>=stepAt && step>(hero.step??0)){
       stepAt=now+.14;
-      sample('sneakers',.14,hero.left?1.06:.93);
-      hero.left=!hero.left;
+      sample('sneakers',.14,step%2?.93:1.06);
       rustle(1400,.07,.07);
     }
+    hero.step=step;
     const proximity=!g.hasDog||dog.away?0:dog.chasing?Math.max(0,1-Math.abs(dog.x-p.x)/620):1;
     if(proximity && dog.leap && !friend.leap)sample('drift',.095*proximity,1.55);
     if(proximity && !dog.leap && friend.leap && dog.ground)sample('paws',.16*proximity,.85,0,0,.12);
