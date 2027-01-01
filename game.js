@@ -326,20 +326,16 @@
         {x:8580+drift,y:68},{x:9640,y:45,launch:9532});
 
       // The last river winds past a triple canopy, several low islands,
-      // and a pair of swaying stalks with a quiet grove in the middle.
+      // and a pair of fixed mushrooms with a quiet grove in the middle.
       cap(11080);
       cap(11315);
       cap(11550);
       floor(11815,1085);
       floor(13010,325,265);
       floor(13450,610);
-      const swayingCap=x=>{
-        cap(x);
-        platforms.at(-1).base=276;
-      };
-      swayingCap(14170);
+      cap(14170);
       floor(14410,710);
-      swayingCap(15240);
+      cap(15240);
       floor(15480,1140);
       foe('spike',12310,45);
       foe(game.random()<.5?'blob':'spike',13760,44);

@@ -226,9 +226,17 @@ const paint = (() => {
     if(type==='log') return item('log',x+w/2,y+51,w,68);
     if(type==='cap'){
       const bend=Math.sin(springTime*20)*springTime*40;
-      ctx.fillStyle='#88502c';
-      ctx.fillRect(x+w/2-19,y+70,38,86);
-      item('mushroom',x+w/2,y+124,w+18+bend,129-bend);
+      // River height is screen-relative. On a slope extend only the painted
+      // stem to meet the water, leaving the cap aligned with its collision plane.
+      const mid=x+w/2, width=w+18+bend, height=129-bend;
+      const bottom=y+124;
+      const extra=Math.max(0,375-(bottom+g.elevation(mid)-g.elevation(cam+281)));
+      if(!extra)return item('mushroom',mid,bottom,width,height);
+      const [sx,sy,sw,sh]=pieces.mushroom;
+      const cut=164, stem=height*(sh-cut)/sh;
+      const left=mid-width/2;
+      ctx.drawImage(items,sx,sy,sw,cut,left,bottom-height,width,height-stem);
+      ctx.drawImage(items,sx,sy+cut-1,sw,sh-cut+1,left,bottom-stem-height/sh,width,stem+extra+height/sh);
       return;
     }
     if(type==='mushroom') {
