@@ -579,7 +579,7 @@
         this.events.push('needles');
       }
       if (!this.weave && keys.jump && !this.lastJump) this.jumpBuffer = .14;
-      if(this.hasDog && keys.paw && !this.lastPaw && !this.cooldown){
+      if(this.hasDog && keys.paw && !this.lastPaw && !this.cooldown && !this.dog.chasing){
         if(this.weave)this.weave.paw=true;
         else this.attack();
       }
@@ -895,16 +895,12 @@
     attack() {
       if(!this.hasDog)return;
       const {p, dog} = this;
-      const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' && (e.type!=='bee'||breeze.canReach(e)) &&
+      const candidates = this.enemies.filter(e => !e.dead && e.type !== 'cloud' && e.type !== 'cat' && (e.type!=='bee'||breeze.canReach(e)) &&
         Math.abs(e.x - p.x) <= 330);
       if(!candidates.length && this.enemies.some(e=>e.type==='bee'&&!e.dead&&Math.abs(e.x-p.x)<=330)){
         dog.refuse=.65;this.cooldown=.7;this.events.push('refuse');return;
       }
-      candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
-      dog.target=candidates[0];
-      // Let Agnes call Klyukva after a kitten ahead once she has cleared the enemy behind her.
-      if(dog.target && (dog.target.x-p.x)*p.dir<-64)
-        dog.target=candidates.find(e=>e.type==='cat' && (e.x-p.x)*p.dir>0)??dog.target;
+      dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
       dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
       dog.leap = null;
       dog.scout = 0;
@@ -926,16 +922,8 @@
       }
       dog.landing = null;
       dog.endY = dog.target?.y ?? this.bankY(dog.endX);
-      if(dog.target?.type==='cat'){
-        const cat=dog.target;
-        dog.chasing={cat,t:0,duration:10+10*this.random(),dir:dog.attackDir,start:cat.x,floor:cat.floor};
-        cat.action='chase';cat.bound=null;cat.wait=0;
-        dog.target=null;dog.idle=dog.dash=0;
-        this.events.push('meow');
-      }else{
-        dog.dash=.72;
-      }
-      this.cooldown=Math.max(15,dog.chasing?.duration??0);
+      dog.dash=.72;
+      this.cooldown=15;
       this.events.push('paw');
     }
 
@@ -1380,8 +1368,23 @@
     }
 
     cat(e,dt){
-      const p=this.p;
+      const {p,dog}=this;
       if(e.action==='chase')return;
+      // Start on the lower route, after the first-encounter camera has had room to open.
+      if(this.hasDog && !dog.chasing && !dog.dash && !this.weave && p.ground &&
+         Math.abs(p.x-e.x)<=155 && Math.abs(p.y-e.floor)<=56){
+        const duration=10+10*this.random();
+        const dir=Math.sign(e.x-p.x)||p.dir;
+        dog.chasing={cat:e,t:0,duration,dir,start:e.x,floor:e.floor};
+        dog.startX=dog.x;
+        dog.startY=dog.y;
+        dog.target=dog.leap=dog.landing=null;
+        dog.idle=dog.scout=dog.refuse=0;
+        e.action='chase';e.bound=null;e.wait=0;
+        this.cooldown=Math.max(this.cooldown,duration);
+        this.events.push('meow');
+        return;
+      }
       const approach=this.idle>.35 && p.ground && p.y===e.floor &&
         onTop(e.home,this.safe) && Math.abs(p.x-e.home)<250 && !this.weave;
       if(e.bound){
@@ -1503,7 +1506,6 @@
           return 'После чиха прыгни на Пыхтю!';
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);
         if(foe?.type==='pin')return 'У Пыхти нажми на Клюкву!';
-        if(foe?.type==='cat')return 'Позови Клюкву или прыгни на спицу!';
         if(this.safe.amplitude)return 'Поднимись на спице и прыгай!';
         if(this.safe.x+this.safe.w-x<155 || obstacle)return 'С края прыгни на спицу!';
       }
