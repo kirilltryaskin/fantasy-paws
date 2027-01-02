@@ -93,6 +93,9 @@ const opening=(()=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const direct=['#sky','#forest','#meadow','#yarn','#amber','#wind','#honey','#result'].includes(location.hash);
   let ready=false,finished=false,started=false,enabled=true,timer,fade,arrival;
+  // The opening can start before the rest of the scripts have loaded.
+  try{enabled=localStorage.getItem('agnesSoundMuted')!=='true'}catch{}
+  roll.disabled=!enabled;
   const audioChanged=()=>document.dispatchEvent(new Event('gameaudiochange'));
   for(const event of ['playing','pause','ended'])theme.addEventListener(event,audioChanged);
   function play(){
@@ -158,6 +161,7 @@ const opening=(()=>{
   }
   return {
     play,stop,
+    get enabled(){return enabled},
     get showing(){return studio.isConnected},
     get audible(){return enabled && !theme.paused && !theme.ended},
     setEnabled(value){

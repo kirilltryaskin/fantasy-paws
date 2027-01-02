@@ -173,3 +173,33 @@ nav svg{filter:drop-shadow(0 1px 2px #321e19aa)}
   #ending .ink+svg{animation-delay:2.55s}
   @keyframes endingLine{from{opacity:0;transform:translateY(4cqh) scale(.8)}70%{transform:scale(1.04)}}
 }
+
+/* The timer shares the menu lettering and the game's rotated touch coordinates. */
+#remaining{height:5cqh;color:#155d51}
+.home #remaining{position:absolute;top:97%;color:#45251c;background:#fff0cb;border-radius:4cqh;padding:1cqh 2cqh;height:6.5cqh}
+#remaining .ink{width:auto;margin:auto}
+#menu.pause #book{width:min(76cqw,136cqh)}
+.pause #remaining{margin-top:3cqh}
+.restNote{height:7cqh;margin:2cqh auto}
+#menu.timer #book{width:min(84cqw,154cqh);padding:14cqh 7cqh 8cqh;animation:none}
+.timer .banner{width:63%;left:18.5%}
+.timerForm{display:grid;grid-template-columns:1.12fr 1fr;gap:6cqh;align-items:center}
+.timerFields{display:flex;flex-direction:column;align-items:center;min-width:0}
+#timerLabel,#timerNote{height:5.5cqh;width:100%}
+#timerValue{display:flex;align-items:center;justify-content:center;gap:2cqh;color:#155d51;width:100%;height:11cqh;margin:3cqh auto}
+#timerValue i{width:3.5cqh;height:3.5cqh;background:currentColor;border-radius:50%}
+#timerValue.empty i{background:none;border:.55cqh solid}
+#timerNote{height:4.5cqh;color:#713117}
+#timerNote.error{color:#a72917}
+#menu.timer .actions{width:100%;gap:2cqh;margin-top:5cqh}
+.timer .actions .major{min-width:0;height:13cqh;padding:0 3cqh}
+.timer .actions .major .ink{max-width:23cqw;height:5.5cqh}
+.timer .actions button:first-child{width:13cqh;height:13cqh;flex-shrink:0}
+#timerOff{width:85%;height:10cqh;margin-top:2cqh;background:none;color:#92331b}
+#timerOff .ink{height:4.4cqh}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqh}
+.keypad button{height:max(40px,12cqh);background:#fffae4;border:.6cqh solid #713a1c;border-radius:3cqh;box-shadow:0 .7cqh #9c542b}
+.keypad button:nth-child(10){grid-column:span 2}
+.keypad .ink,.keypad .icon{height:6cqh;width:auto}
+.keypad button:active{background:#ffdfa1}
+.timer button:focus-visible{outline:3px solid #155d51;outline-offset:2px}

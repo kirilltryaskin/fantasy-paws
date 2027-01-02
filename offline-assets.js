@@ -6,7 +6,7 @@ self.offlineAssets = [
   ],
   [
     "app.js",
-    "sha256-ykrmpvevJ5UIoHXP9TmRlWh4d0+KoUH+3xx6AXvz9Po="
+    "sha256-HkUWMPTRWd+DdYQrQrzRrlgstcDNSTE7sVJp9UxvgVw="
   ],
   [
     "art/breeze.png",
@@ -186,7 +186,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-+OdFSFxo3gl/AGHyyqX0ttfCv6+f7brGsMpYWjmwAxs="
+    "sha256-8mkl41RP3c9DMNvZ972dGC5lCUjsaecVc0M1RHSnPlg="
   ],
   [
     "lettering.js",
@@ -198,7 +198,11 @@ self.offlineAssets = [
   ],
   [
     "opening.js",
-    "sha256-HxGXF5mg4dmnjehjggypWafu1J5s53RLIC5A8j7M/vI="
+    "sha256-28qi7sPJuoGcC1h1Sh97Xa+JztYtntNCuCao2S2+QXc="
+  ],
+  [
+    "play-timer.js",
+    "sha256-Kfq8fB0G4nyg3Pyj3VOADXkKOHwTIkLHxFIOh9Xc/UU="
   ],
   [
     "render.js",
@@ -214,7 +218,11 @@ self.offlineAssets = [
   ],
   [
     "style.css",
-    "sha256-gFM25jMPxYboeIiPSmhd6b1bOV3U+UM6zo22aYqAXqQ="
+    "sha256-G6e1hcvR4yZC8r4H2K3Jhdrn+yjIqgTNAo/JsZtAfMw="
+  ],
+  [
+    "timer-menu.js",
+    "sha256-a8v/FN+dit7esxihfrLFN64OHZHKYOnXU10qTfdX40A="
   ],
   [
     "wind.js",

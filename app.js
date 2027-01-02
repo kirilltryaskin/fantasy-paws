@@ -9,8 +9,9 @@ if(version){
   menu.append(label);
 }
 const portrait=matchMedia('(orientation:portrait)');
-let game=new Game(), mode='loading', time=0, last=0, muted=false, elapsed=0, storage;
-try { storage=window.localStorage;muted=storage.getItem('agnesSoundMuted')==='true'; } catch {}
+let game=new Game(), mode='loading', time=0, last=0, muted=!opening.enabled, elapsed=0, storage;
+try { storage=window.localStorage; } catch {}
+const playTimer=new PlayTimer(storage);
 const levels=['Солнечный луг','Лес светлячков','Небесная башня','Долина петелек','Янтарные скалы','Буквы на ветру','Медовая переправа'];
 const records=levels.map((_,i)=>readRecords(storage,i));
 const feedback=new MeadowFeedback(pattern=>navigator.vibrate?.(pattern));
@@ -42,7 +43,6 @@ document.addEventListener('gameaudiochange',()=>{
 $('main').addEventListener('studioend',menuMusic);
 document.addEventListener('visibilitychange',()=>{if(menuHasMusic())menuMusic()});
 sound.setEnabled(!muted);
-if(muted)opening.setEnabled(false);
 soundIcon();
 soundButton.onclick=()=>{
   muted=soundOn();
@@ -140,6 +140,8 @@ for(const button of yarnChoice.children){
 document.oncontextmenu=e=>e.preventDefault();
 const book=$('#book');
 const icons={
+  back:'M15 3L1 16L15 29V21H30V11H15Z',
+  erase:'M1 16L11 4H31V28H11ZM5 16L13 7H28V25H13ZM13 12L15 10L19 14L23 10L25 12L21 16L25 20L23 22L19 18L15 22L13 20L17 16Z',
   lock:'M6 13V10A10 10 0 0 1 26 10V13H28Q30 13 30 16V28Q30 31 27 31H5Q2 31 2 28V16Q2 13 6 13ZM11 13H21V10A5 5 0 0 0 11 10ZM14 23V27H18V23A3.5 3.5 0 1 0 14 23Z',
   play:'M8 4Q6 3 6 6V26Q6 29 9 28L27 17Q29 16 27 15Z',
   home:'M2 14L16 2L30 14V17H26V29H19V20H13V29H6V17H2Z',
@@ -159,11 +161,20 @@ function lettering(el,text){
 function page(state,title,content,actions){
   cancelAnimationFrame(anim);
   clearInput();
+  if(mode==='home')$('main').classList.remove('premiere');
   if(mode==='play')feedback.stop();
   mode=state;hud.hidden=true;menu.hidden=false;soundButton.hidden=false;
   menuMusic();
   menu.className=state;
   book.innerHTML=(title?'<div class="banner">'+ink(title,{color:cream,playful:true,weight:.195})+'</div>':'')+content+'<div class="actions"></div>';
+  if(state==='home'||state==='pause'){
+    const back=state==='home'?home:pausePage;
+    actions.push(['Таймер','clock',()=>timerMenu(back)]);
+    const status=document.createElement('div');
+    status.id='remaining';
+    book.append(status);
+    showRemaining();
+  }
   for(const [label,symbol,action,major] of actions){
     const button=document.createElement('button');
     button.onclick=action;button.setAttribute('aria-label',label);
@@ -172,17 +183,17 @@ function page(state,title,content,actions){
     $('.actions').append(button);
   }
 }
+setInterval(()=>{if(mode==='pause'||mode==='home'||mode==='timer')showRemaining()},1000);
 function home(){
   game=new Game();
   const logo=(word,color)=>ink(word,{playful:true,outline:'#fff2c6',weight:.227,color});
   page('home','', '<div class="logo">'+logo('Агнес','#c33120')+logo('и Клюква','#ba301c')+'</div>'+
     '<div class="subtitle">'+ink('в Стране фантазий',{color:cream,weight:.165})+'</div>',
-    [['Играть','play',()=>choose(false),true],['Мои рекорды','cup',()=>choose(true)]]);
+    [['Играть','play',()=>timerState()?.expired?restPage():choose(false),true],['Мои рекорды','cup',()=>choose(true)]]);
 }
 const menuButton=['В меню','home',home];
 function choose(scores){
   opening.stop();
-  $('main').classList.remove('premiere');
   const next=nextLevel(records);
   const actions=[menuButton];
   if(!scores){
@@ -291,6 +302,7 @@ function endScene(){
 }
 skip.onclick=endScene;
 function start(index){
+  if(timerState()?.expired)return restPage(mode==='pause'?pausePage:home);
   if(!canStart(records,index))return choose(false);
   opening.stop();
   sound.setLevel(index);
@@ -306,7 +318,10 @@ function resume(){
   unlock();sound.setPlaying(true);updateHud();last=performance.now();
 }
 function pause(){
-  if(mode==='play')page('pause','Пауза','',[menuButton,['Продолжить','play',resume,true],['Сначала','repeat',restart]]);
+  if(mode==='play')pausePage();
+}
+function pausePage(){
+  page('pause','Пауза','',[menuButton,['Продолжить','play',resume,true],['Сначала','repeat',restart]]);
 }
 $('#pause').onclick=pause;
 window.addEventListener('blur',pause);
@@ -349,7 +364,10 @@ function finale(){
 function result(animate){
   const more=game.level<levels.length-1;
   const actions=more?[menuButton]:[];
-  actions.push(['Ещё раз','repeat',restart],['Далее','play',more?()=>start(game.level+1):finale,true]);
+  const expired=timerState()?.expired;
+  if(!expired)actions.push(['Ещё раз','repeat',restart]);
+  actions.push(more && expired?['Перерыв','clock',()=>restPage(),true]:
+    ['Далее','play',more?()=>start(game.level+1):finale,true]);
   actions.push(['Мои рекорды','cup',()=>historyPage(()=>result(false))]);
   page('won',more?'Ура!':'Победа!',
     '<div class="slots" aria-hidden="true">'+'<i></i>'.repeat(12)+'</div>'+
