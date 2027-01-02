@@ -132,6 +132,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 }
 const dadButton=$('[data-key=dad]');
 const yarnChoice=$('#yarnChoice');
+const stitchNames=['сердечко','круг'];
 for(const button of yarnChoice.children){
   button.onclick=()=>{
     if(mode==='play' && game.canChoose)taps.add(button.dataset.yarn);
@@ -412,9 +413,18 @@ function updateHud(){
   }
   lettering($('#count'),game.count+' / 12');
   hud.classList.toggle('yarn',game.level===3);
-  yarnChoice.hidden=!game.canChoose;
+  const loop=game.canChoose?game.activeLoop:null;
+  yarnChoice.hidden=!loop;
+  const pattern=loop?.pattern;
+  if(yarnChoice.pattern!==pattern){
+    yarnChoice.pattern=pattern;
+    if(pattern){
+      const sequence=pattern.map(value=>stitchNames[value]).join(', ');
+      yarnChoice.setAttribute('aria-label','Узор из петель — '+sequence+', затем пропуск');
+    }
+  }
   const goal=game.level===3 && !game.loops[0].knit && game.time<4 && !game.activeLoop;
-  const choice=game.canChoose?(game.activeLoop.pattern.length?'Какая нитка дальше?':'Выбери нитку') : '';
+  const choice=loop?'Продолжи узор':'';
   lettering($('#hint'),game.hint || choice || (goal?'Свяжем плед для щенка!':''));
   dadButton.classList.toggle('help',!!game.dadHint);
   paw.classList.toggle('wait',game.cooldown>0);

@@ -7,6 +7,27 @@
   const decay = (n, dt) => Math.max(0, n - dt);
   const onTop = (x, s) => x >= s.x - 12 && x <= s.x + s.w + 12;
 
+  // Each bridge has three distinct motifs. Show two full repeats and a prefix.
+  const yarnMotifs = [
+    [[[0,1],1], [[0,0,1],1], [[0,0,1,1],2]],
+    [[[0,0,1,1],1], [[0,0,1,1,1],2], [[0,0,0,1],1]],
+    [[[0,1,1],2], [[0,1,0,0],1], [[0,0,1,1],1]],
+    [[[0,0,0,1],3], [[0,0,1,0,1],1], [[0,0,1,1],3]],
+    [[[0,1,0,0,1],2], [[0,0,1,1,0],2], [[0,0,0,0,1],2]]
+  ];
+
+  function setYarnQuiz(game, bridge, quizIndex) {
+    const index=game.loops.indexOf(bridge);
+    const variants=yarnMotifs[index];
+    bridge.quizIndex=quizIndex%variants.length;
+    const [stitches,prefix]=variants[bridge.quizIndex];
+    const flip=game.random()<.5;
+    const motif=stitches.map(color=>flip?1-color:color);
+    bridge.pattern=[...motif,...motif,...motif.slice(0,prefix)];
+    bridge.color=motif[prefix];
+    game.pattern[index]=bridge.color;
+  }
+
   function layout(game) {
     const { platforms, enemies, stars, level } = game;
     const floor = (x, w, y = 294, type = level === 2 ? 'cloud' : 'ground') =>
@@ -176,18 +197,14 @@
       return;
     }
     if (level === 3) {
-      // Free choice first, then complete a pattern. Only a tap commits yarn.
       game.pattern=[];
       game.loops=[];
-      const loop=(x,tutorial=false)=>{
-        const color=Number(game.random()<.5);
+      const loop=x=>{
         floor(x,224,294,'loop');
         const s=platforms.at(-1);
         s.knit=false;
-        s.color=color;
-        s.pattern=tutorial?[]:[1-color,color,1-color];
-        game.pattern.push(color);
         game.loops.push(s);
+        setYarnQuiz(game,s,0);
       };
       let previousPhase=game.random()*Math.PI*2, needleIndex=0;
       const needle=(x,w,base=285,overpass=false)=>{
@@ -207,8 +224,8 @@
         Object.assign(enemies.at(-1),{action:'idle',timer:1+game.random()});
       };
       floor(-300,860,294,'wool');
-      loop(560,true);
-      loop(784,true);
+      loop(560);
+      loop(784);
       floor(1008,892,294,'wool');
       pin(1430);
       loop(1900);
@@ -495,7 +512,7 @@
       this.hp = 3;
       this.count = this.invuln = this.cooldown = 0;
       this.jumpBuffer = this.coyote = this.idle = this.helpTime = 0;
-      this.lastJump = this.lastPaw = false;
+      this.lastJump = this.lastPaw = this.lastYarn = false;
       this.hint = '';
       this.misses = new Map();
       this.dad=null;
@@ -570,14 +587,16 @@
         this.question=null;
         this.nearScale=q;
       }
-      if(this.canChoose && (keys.berry || keys.mint)){
-        this.weave={loop:this.activeLoop,color:keys.mint?1:0,age:0};
+      const berry=!!keys.berry, mint=!!keys.mint;
+      if(this.canChoose && berry!==mint && !this.lastYarn){
+        this.weave={loop:this.activeLoop,color:Number(mint),age:0};
         this.jumpBuffer=this.helpTime=this.idle=0;
         this.hint='';
         this.p.vx=0;
         this.p.dir=1;
         this.events.push('needles');
       }
+      this.lastYarn=berry || mint;
       if (!this.weave && keys.jump && !this.lastJump) this.jumpBuffer = .14;
       if(this.hasDog && keys.paw && !this.lastPaw && !this.cooldown && !this.dog.chasing){
         if(this.weave)this.weave.paw=true;
@@ -606,6 +625,7 @@
         if(w.age>=.85){
           this.stitch(w.loop,w.color);
           this.weave=null;
+          if(this.status!=='play')return;
           if(w.paw)this.attack();
         }
         direction=0;
@@ -864,13 +884,16 @@
 
     stitch(s,color){
       this.loopAttempt=null;
-      if(s.pattern.length && color!==s.color){
+      if(color!==s.color){
         this.events.push('unravel');
-        this.offerHelp(s);
+        if(this.loseHeart()){
+          setYarnQuiz(this,s,s.quizIndex+1);
+          this.helpFor=s;
+          this.helpTime=2.2;
+          this.help='Нить не подошла';
+        }
         return;
       }
-      s.color=color;
-      this.pattern[this.loops.indexOf(s)]=color;
       s.knit=true;
       s.knitAt=this.time;
       if(s===this.loops.at(-1)){
@@ -1440,18 +1463,21 @@
       this.events.push('defeat');
     }
 
+    loseHeart(){
+      this.hp--;
+      this.events.push('hit');
+      if(this.hp)return true;
+      this.status = 'lost';
+      this.hint = '';
+      this.events.push('lost');
+      return false;
+    }
+
     hurt(obstacle) {
       const p = this.p;
       const fell = !obstacle.home;
       if (this.invuln && !fell) return;
-      this.hp--;
-      this.events.push('hit');
-      if (!this.hp) {
-        this.status = 'lost';
-        this.hint = '';
-        this.events.push('lost');
-        return;
-      }
+      if(!this.loseHeart())return;
       this.invuln = 1.55;
       if (!fell) {
         this.push=Math.sign(p.x-obstacle.x)||-p.dir;
@@ -1496,12 +1522,8 @@
       if(this.nearScale)return this.nearScale.hint;
       if(this.nearCliff())return this.dad?.rock?'Прыгни с ладоней!':'Позови папу!';
       if(this.level===3){
-        if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190)){
-          const s=this.activeLoop;
-          if(!s.pattern.length)return 'Нажми на любой клубок!';
-          if((this.misses.get(s)||0)<2)return 'Продолжи узор!';
-          return s.color?'Нажми на круг!':'Нажми на сердечко!';
-        }
+        if(this.activeLoop && (obstacle===this.activeLoop || this.activeLoop.x-x<190))
+          return 'Продолжи узор';
         if(!obstacle && this.stars.some(s=>s.cushion && !s.taken && Math.abs(x-s.x)<165))
           return 'После чиха прыгни на Пыхтю!';
         const foe=obstacle || this.enemies.find(e=>e.x>x-48 && e.x<x+210);

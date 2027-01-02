@@ -126,17 +126,12 @@ const wool=(()=>{
       loop(c,x+size,y-17,index,.68);
     }
   }
-  function choice(c,g,t){
+  function choice(c,g){
     c.save();c.lineJoin=c.lineCap='round';
-    const s=g.activeLoop;
-    if(s.pattern.length){
-      c.save();c.translate(76,11);pattern(c,s);c.restore();
-    }
+    pattern(c,g.activeLoop.pattern);
     for(let i=0;i<2;i++){
-      const help=g.hint && g.misses.get(s)>=2 && s.color===i;
       const hue=colors[i],x=i?556:440;
-      c.save();c.translate(x,209+Math.sin(4*t+i)*2);
-      if(help){const scale=1+.08*Math.sin(t*10);c.scale(scale,scale)}
+      c.save();c.translate(x,209);
       ellipse(c,0,6,43,43,'#63322588');
       ellipse(c,0,0,44,44,'#563122');
       ellipse(c,0,0,41,41,'#fff5ce');
@@ -157,14 +152,23 @@ const wool=(()=>{
     }
     c.restore();
   }
-  function pattern(c,s){
+  function pattern(c,stitches){
+    const spacing=36;
+    const centerY=96;
+    const first=498-spacing*stitches.length/2;
+    const last=first+spacing*stitches.length;
     const sample=new Path2D();
-    sample.roundRect(321,71,202,56,22);
-    stroke(c,sample,'#663924',5);fill(c,sample,'#fff2ca');
-    s.pattern.forEach((value,i)=>loop(c,350+i*48,80,value,.76));
-    ellipse(c,494,99,21,21,'#ffd481');
-    stroke(c,path('M485 93 C485 82 504 82 502 93 Q502 97 494 101 L494 104'),'#562b20',5);
-    ellipse(c,494,112,3,3,'#562b20');
+    sample.roundRect(first-24,centerY-28,last-first+48,56,16);
+    fill(c,sample,'#fff2d6');stroke(c,sample,'#714838',2);
+    stitches.forEach((value,i)=>loop(c,first+i*spacing,centerY-14,value,.56));
+    c.save();c.translate(last,centerY);
+    const blank=new Path2D();
+    blank.roundRect(-14,-17,28,34,8);
+    c.setLineDash([3,3]);stroke(c,blank,'#93634b',2);
+    c.setLineDash([]);
+    stroke(c,path('M-6 -5 C-6 -13 8 -12 7 -5 Q6 -2 0 2 V5'),'#714838',2.5);
+    ellipse(c,0,10,1.5,1.5,'#714838');
+    c.restore();
   }
   function blanket(c,g,t,cam){
     c.save();c.lineJoin=c.lineCap='round';

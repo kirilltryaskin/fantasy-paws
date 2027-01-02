@@ -889,7 +889,7 @@ const paint = (() => {
     ctx.restore();
     if(level===3){
       wool.blanket(ctx,g,t,cam);
-      if(g.canChoose)wool.choice(ctx,g,t);
+      if(g.canChoose)wool.choice(ctx,g);
     }
   }
   // Local film clock, independent of the last hit, camera and level timer.
