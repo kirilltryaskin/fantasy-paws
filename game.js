@@ -900,7 +900,11 @@
       if(!candidates.length && this.enemies.some(e=>e.type==='bee'&&!e.dead&&Math.abs(e.x-p.x)<=330)){
         dog.refuse=.65;this.cooldown=.7;this.events.push('refuse');return;
       }
-      dog.target = candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      candidates.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+      dog.target=candidates[0];
+      // Let Agnes call Klyukva after a kitten ahead once she has cleared the enemy behind her.
+      if(dog.target && (dog.target.x-p.x)*p.dir<-64)
+        dog.target=candidates.find(e=>e.type==='cat' && (e.x-p.x)*p.dir>0)??dog.target;
       dog.attackDir = dog.target ? Math.sign(dog.target.x-p.x)||p.dir : p.dir;
       dog.leap = null;
       dog.scout = 0;
@@ -1076,11 +1080,14 @@
       c.t+=dt;
       const edge=this.cameraX()+(dir>0?918:-74);
       const oldX=d.x,oldY=d.y;
-      // The cat gets a head start. Both leave through the same moving screen edge.
+      // The exit can move farther away as the camera follows, but cannot pull the chase back.
+      c.exitDistance=Math.max(c.exitDistance??96,(edge-c.start)*dir);
+      const exit=c.start+dir*c.exitDistance;
+      // The cat gets a head start. Both leave through the same side of the screen.
       const duration=dir>0?1.38:.93;
       if(!cat.dead){
         const u=Math.min(1,c.t/duration);
-        this.chaseStride(cat,c.start+(edge-c.start)*u);
+        this.chaseStride(cat,c.start+(exit-c.start)*u);
         cat.run=cat.stride/96%1;
         cat.y-=12*Math.sin(Math.PI*cat.run);
         if(u===1)cat.dead=true;
@@ -1096,7 +1103,7 @@
         d.ground=false;d.dir=dir;
       }else if(c.t<duration+.36){
         const u=(c.t-.36)/duration;
-        this.chaseStride(d,c.start+(edge-c.start)*u);
+        this.chaseStride(d,c.start+(exit-c.start)*u);
       }else if(c.t<returnAt){
         d.away=true;d.ground=false;d.vx=d.vy=0;
         return;

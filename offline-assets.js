@@ -178,7 +178,7 @@ self.offlineAssets = [
   ],
   [
     "game.js",
-    "sha256-vDtulkEtYPSfTGDNq7j6uxZqrr8s8wvbluMKB7Jz2vg="
+    "sha256-BACWleyp/Zpzyp+1P/FGZt2xRV5OUvYV66NoTzwQ7y4="
   ],
   [
     "honey.js",
@@ -186,7 +186,7 @@ self.offlineAssets = [
   ],
   [
     "index.html",
-    "sha256-8mkl41RP3c9DMNvZ972dGC5lCUjsaecVc0M1RHSnPlg="
+    "sha256-Cg2RmzbN8SXGQwKB9lDYcEsmlbKmLjJCKEGkx4mZroQ="
   ],
   [
     "lettering.js",
