@@ -535,8 +535,10 @@ const paint = (() => {
     }
   }
   function meet(g,t,age,dt){
-    const z=1+1.12*(1-(1-Math.min(1,age/1.12))**3);
-    ctx.save();ctx.translate(844*(1-z),286*(1-z));ctx.scale(z,z);
+    const tower=g.level===2;
+    const u=1-(1-Math.min(1,age/1.12))**3;
+    const z=1+(tower?.68:1.12)*u;
+    ctx.save();ctx.translate(844*(1-z),(tower?220:286)*(1-z));ctx.scale(z,z);
     draw(g,t+age,dt,false,age);
     ctx.restore();
   }
@@ -717,8 +719,17 @@ const paint = (() => {
   }
 
   function draw(g,t,dt,cover,meeting=0,demo=null) {
-    const {p,dog,level}=g;
+    const {p,level}=g;
+    const family=level===2 && meeting>0;
+    let dog=g.dog;
     cam=cover?0:g.cameraX();
+    if(family){
+      // Settle Klyukva by Agnes without moving the saved actors.
+      const u=1-(1-Math.min(1,meeting/1.12))**3;
+      cam+=62*u;
+      dog={...dog,x:dog.x+(p.x-101-dog.x)*u,y:dog.y+(p.y-dog.y)*u,
+        dir:1,vx:0,ground:true,idle:0,dash:0,refuse:0};
+    }
     const entrance=cover?opening.entrance():1;
     // Scroll each landscape over its full painted width, including the last frame.
     const progress=cam/Math.max(1,g.finish-645);
@@ -757,7 +768,7 @@ const paint = (() => {
         ctx.fillStyle='#fffaad';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();
       }
     }
-    if(level===2) item('tower',g.finish+72,302,215,189);
+    if(level===2) item('tower',g.finish+237,302,215,189);
     else if(level===3)wool.land(ctx,g,t,cam);
     else {
       const pole=g.finish+(g.hasDog?0:112);
@@ -808,6 +819,13 @@ const paint = (() => {
       ctx.restore();
     }
     if(g.cuddling){ctx.restore();return}
+    if(level===2 && g.finish-cam<800){
+      // Dad is already waiting at the tower when it comes into view.
+      const x=g.finish+118;
+      shadow(x,294,33);
+      if(meeting>1.04)dadArt.draw(ctx,x,294,-1,'kiss',meeting-1.04);
+      else dadArt.draw(ctx,x,294,-1,'wave',meeting-.12);
+    }
     if(g.dad){
       const {x,y,dir,action,t:age}=g.dad;
       ctx.save();
@@ -827,6 +845,10 @@ const paint = (() => {
     ctx.translate(0,2+elevation(dog.x));
     if(!g.hasDog){
       if(dog.x<cam+904)waitingDog(dog,t,meeting);
+    }else if(family){
+      if(meeting>.55 && meeting<.79)sprite(team,poses[7],dog.x,dog.y,87,62,1);
+      else if(meeting>.79)sprite(rest,gestures[5],dog.x,dog.y,61,68+Math.sin(t*4),1);
+      else drawDog(dog);
     }else if(carry){
       if(dog.chasing){if(!dog.away)drawDog(dog)}
       else drawDog({...dog,x:carry.origin+64,y:294,dir:1,vx:0,ground:true,idle:0});
@@ -841,7 +863,7 @@ const paint = (() => {
     }else drawDog(dog);
     ctx.translate(0,elevation(p.x)-elevation(dog.x));
     if(meeting){
-      const hop=Math.max(0,1-((meeting-.78)/.31)**2);
+      const hop=Math.max(0,1-((meeting-(family?1.17:.78))/.31)**2);
       if(hop)sprite(rest,gestures[2],p.x,p.y-18*hop,67,113);
       else stillAgnes(p.x,p.y,1,116+Math.sin(t*3),t);
     }else if(g.recoil){

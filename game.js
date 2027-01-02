@@ -777,7 +777,7 @@
         this.attempt=null;
         if(!star.taken && Math.abs(star.x-p.x)<85) this.offerHelp(star);
       }
-      if(!this.hasDog || this.dog.chasing)p.x=Math.min(p.x,this.finish);
+      if(!this.hasDog || this.level===2 || this.dog.chasing)p.x=Math.min(p.x,this.finish);
       if (p.x >= this.finish && p.ground && !this.dog.chasing) {
         this.status = 'won';
         this.events.push('won');
@@ -791,7 +791,7 @@
     }
 
     get hasDog(){return this.level>0}
-    get canCallDad(){return this.level>=2}
+    get canCallDad(){return this.level>=3}
 
     get dadHint(){
       return !!(this.hint && this.nearCliff() && !this.dad?.rock);

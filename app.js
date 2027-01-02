@@ -271,12 +271,15 @@ function scene(type,done){
   cancelAnimationFrame(anim);
   clearInput();
   menu.hidden=hud.hidden=$('#sound').hidden=true;
-  const retry=type==='retry', meet=type==='meet';
+  const retry=type==='retry', meet=type==='meet'||type==='meetDad';
+  const greeting=type==='meetDad'
+    ? {duration:3.05,sounds:[[.24,'dadWave'],[.56,'backBark'],[.86,'jump'],[1.48,'land'],[1.76,'dadKiss'],[2.34,'star']]}
+    : {duration:2.45,sounds:[[.32,'backBark'],[.76,'patter'],[1.16,'star']]};
   unlock();sound.setPlaying(!retry);
   mode='story';skip.hidden=false;
   film={type,done,t:0,world:retry||meet?game:new Game(3),
-    duration:meet?2.45:retry?4:yarnStory.length[type],
-    sounds:meet?[[.32,'backBark'],[.76,'patter'],[1.16,'star']]:retry?retrySounds:yarnStory.sounds[type]};
+    duration:meet?greeting.duration:retry?4:yarnStory.length[type],
+    sounds:meet?greeting.sounds:retry?retrySounds:yarnStory.sounds[type]};
   last=performance.now();
 }
 function endScene(){
@@ -318,8 +321,11 @@ function finish(){
   records[i]=recordWin(records[i],game.count,elapsed);
   try{storage[recordKeys[i]]=JSON.stringify(records[i])}catch{}
   if(i===0)return scene('meet',()=>result(true));
-  if(game.level===2 || game.level===3)
-    return scene(game.level===2?'fall':'blanket',()=>result(true));
+  if(i===2){
+    arrived=false;
+    return scene('meetDad',()=>result(true));
+  }
+  if(i===3)return scene('blanket',()=>result(true));
   result(true);
 }
 const finaleSounds=[[.25,'run'],[.48,'run'],[.73,'patter'],[1.35,'jump'],[1.72,'star'],[2.15,'land'],[3.1,'drizzle']];
@@ -415,7 +421,7 @@ function frame(now){
     film.t=Math.min(film.duration,film.t+dt);
     if(film.type==='retry')paint.retry(game,film.t);
     else if(film.type==='encounter')paint.encounter(game,time,film.target,film.t);
-    else if(film.type==='meet')paint.meet(game,time,film.t,dt);
+    else if(film.type==='meet'||film.type==='meetDad')paint.meet(game,time,film.t,dt);
     else paint.story(film,game);
     for(const [at,key] of film.sounds){
       if(before<at && film.t>=at)effect(key);

@@ -253,6 +253,8 @@ const sound = (() => {
       case 'meow':sample(enemyClips.cat,.37,1.08);break;
       case 'tick':slide(580,940,.069,.083,0,'triangle');break;
       case 'stamp':rustle(1100,.11,.21);slide(236,120,.122,.115);break;
+      case 'dadWave':sample('drift',.15,1.45);break;
+      case 'dadKiss':sample('kiss',.48);break;
       case 'dad':
         if(clips.clap)sample('clap',.46);
         else slide(480,740,.15,.058);
